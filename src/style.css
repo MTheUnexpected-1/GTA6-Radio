@@ -274,3 +274,54 @@ nav button[aria-current="page"],
 .station-card .station-mark:not(svg){width:44px;height:40px}
 .station-capture{display:inline-block;position:relative;overflow:hidden}
 .station-capture img{position:absolute;max-width:none;width:1066.667%;height:600%;left:-483.333%;top:-33.333%}
+
+.settings-overlay {
+  inset:clamp(64px,9vh,82px) clamp(12px,5vw,76px) max(12px,env(safe-area-inset-bottom));
+  z-index:12;
+}
+.settings-overlay .panel {
+  padding:0 clamp(14px,3vw,28px) 20px;
+  overscroll-behavior:contain;
+  background:#201126;
+}
+.settings-overlay .panel header {
+  position:sticky;
+  top:0;
+  z-index:1;
+  margin:0 0 16px;
+  padding:14px 0 10px;
+  border-bottom:1px solid #ffdcf12d;
+  background:#201126;
+}
+.settings-overlay .panel header .icon{width:44px;height:44px}
+.settings-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.settings-grid section {min-width:0;padding:14px}
+.settings-grid h3 {font-size:17px;margin:0 0 10px}
+.setting {font-size:14px;gap:6px;margin:0 0 10px}
+.setting b {font-variant-numeric:tabular-nums}
+.setting.switch-setting {min-height:44px;align-items:center;gap:12px}
+.setting input[type=checkbox] {width:22px;height:22px;flex:none}
+.setting select {width:100%;min-height:44px;font-size:16px}
+.setting input[type=range] {
+  height:34px;
+  margin:0;
+  background:linear-gradient(var(--accent),var(--accent)) left center / 100% 4px no-repeat;
+  touch-action:pan-y;
+}
+.setting input[type=range]::-webkit-slider-thumb {width:22px;height:22px}
+.setting input[type=range]::-moz-range-thumb {width:22px;height:22px}
+.settings-overlay .toolbar .action {min-height:44px}
+@media(max-width:760px) {
+  .topbar {height:112px;display:grid;grid-template-columns:1fr;align-content:start;gap:5px}
+  .topbar .brand {margin:5px 0 0;flex-direction:row;align-items:baseline;gap:7px}
+  .topbar .brand em {font-size:14px;transform:none}
+  .topbar .top-controls {width:100%;margin:0}
+  .topbar .top-controls nav {min-width:0;overflow-x:auto;justify-content:space-between}
+  .topbar .top-controls nav button {min-height:32px;flex:none}
+  .settings-overlay {position:fixed;inset:0;z-index:20}
+  .settings-overlay .panel {border-radius:0;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+  .settings-overlay .panel header {padding-top:max(12px,env(safe-area-inset-top))}
+}
+@media(max-width:560px) {
+  .settings-grid {grid-template-columns:1fr;gap:10px}
+}

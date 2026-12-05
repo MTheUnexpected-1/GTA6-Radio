@@ -1,7 +1,8 @@
+import { cleanPreferences, preferenceOptions, preferenceRanges } from './preferences'
 import { useState, type ChangeEvent, type ReactNode } from 'react'
 import { Download, FileAudio, ListPlus, Play, Radio, Upload, X, History, Heart, ExternalLink } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { defaults, stations, radioDial, type Playlist, type Settings, type Track } from './data'
+import { stations, radioDial, type Playlist, type Settings, type Track } from './data'
 import { playable } from './audio'
 import { download } from './storage'
 
@@ -64,28 +65,29 @@ export function Playlists({lists,setLists,open,stations,openStation}:{lists:Play
     {!lists.length&&<p className="empty">Create a playlist, then add songs from Tracks.</p>}</>
 }
 export function Preferences({s,update,hasImportedVideo}:{s:Settings;update:(changes:Partial<Settings>)=>void;hasImportedVideo:boolean}){
-  const range=(key:keyof Settings,label:string,min:number,max:number,step=1)=>{
-    const value=s[key] as number
-    return <label key={key} className="setting"><span>{label}<b>{step<1?value.toFixed(2):value}</b></span><input aria-label={label} type="range" min={min} max={max} step={step} value={value} onChange={e=>update({[key]:Number(e.target.value)})}/></label>
+  const [importMessage,setImportMessage]=useState('')
+  const range=(key:keyof typeof preferenceRanges,label:string)=>{
+    const [min,max,step]=preferenceRanges[key]
+    const value=s[key]
+    return <label key={key} className="setting"><span>{label}<b>{step<1?value.toFixed(2):value}</b></span><input aria-label={label} type="range" min={min} max={max} step={step} value={value} onChange={e=>update({[key]:Number(e.target.value),...(key==='volume'?{muted:false}:{})})}/></label>
   }
   const toggle=(key:keyof Settings,label:string)=><label className="setting switch-setting"><span>{label}</span><input aria-label={label} type="checkbox" checked={Boolean(s[key])} onChange={e=>update({[key]:e.target.checked})}/></label>
   const select=(key:keyof Settings,label:string,options:[string,string][])=> <label className="setting"><span>{label}</span><select aria-label={label} value={String(s[key])} onChange={e=>update({[key]:e.target.value})}>{options.map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
   const choices=(...values:string[]):[string,string][]=>values.map(v=>[v,v[0].toUpperCase()+v.slice(1)])
   return <>
     <div className="settings-grid">
-      <section><h3>Interface</h3>{select('theme','Theme',[['pink','Vice Pink'],['cyan','Electric Cyan'],['orange','Sunset Orange']])}{select('mode','Display mode',choices('standard','cruise','immersive','compact','screensaver'))}{range('neon','Neon intensity',0,100)}{select('quality','Scene video quality',choices('high','low'))}{toggle('reduced','Reduce motion')}{toggle('shortcuts','Keyboard shortcuts')}{toggle('immersiveInfo','Show song info in Immersive')}</section>
-      <section><h3>Cinematic</h3>{toggle('rotate','Auto rotate scenes')}{hasImportedVideo&&select('videoQuality','Preferred video resolution',choices('1080p','1440p','4K'))}{range('brightness','Brightness',30,155)}{range('saturation','Saturation',0,180)}{range('blur','Blur (px)',0,12)}{range('speed','Video playback speed',.5,2,.05)}{range('rotation','Scene rotation (seconds)',10,180)}{toggle('rotate','Auto rotate')}{toggle('grain','Film grain')}</section>
-      <section><h3>Audio</h3><p className="shortcut-copy">EQ, crossfade, ambience, and tuning static apply to audio files and previews.</p>{range('volume','Master volume',0,1,.01)}{range('crossfade','Crossfade (seconds)',0,5,.1)}{range('low','Bass (dB)',-12,12)}{range('mid','Mid (dB)',-12,12)}{range('high','Treble (dB)',-12,12)}{range('ambient','Ambient sound',0,1,.01)}{range('engine','Engine sound',0,1,.01)}{range('rain','Rain sound',0,1,.01)}{toggle('static','Radio tuning static')}</section>
-      <section><h3>Display and shortcuts</h3>{range('saver','Screensaver delay (seconds)',10,180)}<p className="shortcut-copy">Space · Play or pause<br/>M · Mute &nbsp; F · Fullscreen<br/>← / → · Seek 5 seconds<br/>Esc · Return to radio</p></section>
+      <section><h3>Interface</h3>{select('theme','Theme',[['pink','Vice Pink'],['cyan','Electric Cyan'],['orange','Sunset Orange']])}{select('mode','Display mode',choices(...preferenceOptions.mode))}{range('neon','Neon intensity')}{select('quality','Scene video quality',choices(...preferenceOptions.quality))}{toggle('reduced','Reduce motion')}{toggle('shortcuts','Keyboard shortcuts')}{toggle('immersiveInfo','Show song info in Immersive')}{s.mode!=='standard'&&<p className="shortcut-copy">Display mode takes effect when you return to the radio.</p>}</section>
+      <section><h3>Cinematic</h3>{toggle('rotate','Auto rotate scenes')}{hasImportedVideo&&select('videoQuality','Preferred video resolution',choices(...preferenceOptions.videoQuality))}{range('brightness','Brightness')}{range('saturation','Saturation')}{range('blur','Blur (px)')}{range('speed','Video playback speed')}{range('rotation','Scene rotation (seconds)')}{toggle('grain','Film grain')}</section>
+      <section><h3>Audio</h3><p className="shortcut-copy">EQ, crossfade, ambience, and tuning static apply to audio files and previews.</p>{range('volume','Master volume')}{range('crossfade','Crossfade (seconds)')}{range('low','Bass (dB)')}{range('mid','Mid (dB)')}{range('high','Treble (dB)')}{range('ambient','Ambient sound')}{range('engine','Engine sound')}{range('rain','Rain sound')}{toggle('static','Radio tuning static')}</section>
+      <section><h3>Display and shortcuts</h3>{range('saver','Screensaver delay (seconds)')}<p className="shortcut-copy">Space · Play or pause<br/>M · Mute &nbsp; F · Fullscreen<br/>← / → · Seek 5 seconds<br/>Esc · Return to radio</p></section>
     </div>
     <div className="toolbar"><button className="action" onClick={()=>download('vice-preferences.json',s)}><Download/> Export preferences</button><UploadButton label="Import preferences" accept=".json" icon={<Upload/>} onFiles={async ([file])=>{try{
-      const parsed=JSON.parse(await file.text())
-      const clean:Partial<Settings>={}
-      for(const k of Object.keys(defaults) as (keyof Settings)[]){
-        const value=parsed[k];if(typeof value===typeof defaults[k]&&(typeof value!=='number'||Number.isFinite(value))){Object.assign(clean,{[k]:value})}
-      }
+      const clean=cleanPreferences(JSON.parse(await file.text()))
+      if(!Object.keys(clean).length){setImportMessage('No recognized settings found in that file.');return}
       update(clean)
-    }catch{window.alert('The preferences file must contain valid JSON.')}}}/></div>
+      setImportMessage('Preferences imported.')
+    }catch{setImportMessage('Choose a valid preferences JSON file.')}}}/></div>
+    {importMessage&&<p className="shortcut-copy" role="status">{importMessage}</p>}
   </>
 }
 // Public station artwork hosted by Rockstar's GTA VI music page.

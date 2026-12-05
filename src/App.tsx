@@ -1,3 +1,4 @@
+import { cleanPreferences } from './preferences'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { ChevronDown, ChevronLeft, ChevronRight, CloudLightning, CloudSun, Disc3, Expand, Heart, ListMusic, MapPin, Moon, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
@@ -9,12 +10,12 @@ import { Cinema } from './Cinema'
 import { Streaming,getCatalogue,type StreamTrack } from './Streaming'
 import { Library,Panel,Playlists,Preferences,StationMark,StationPanel,stationLogo,ArtworkImage } from './Panels'
 
-function usePersist<T,>(key:string,fallback:T,report:(message:string)=>void){
+function usePersist<T,>(key:string,fallback:T,report:(message:string)=>void,merge?: (saved:T,current:T)=>T){
   const [value,setValue]=useState(fallback)
   const [ready,setReady]=useState(false)
   useEffect(()=>{
     let active=true
-    void read(key,fallback).then(saved=>{if(active)setValue(saved)}).catch(()=>report('Local storage could not be read.')).finally(()=>{if(active)setReady(true)})
+    void read(key,fallback).then(saved=>{if(active)setValue(current=>merge?merge(saved,current):saved)}).catch(()=>report('Local storage could not be read.')).finally(()=>{if(active)setReady(true)})
     return ()=>{active=false}
   },[key])
   useEffect(()=>{if(ready)void write(key,value).catch(()=>report('Local storage is unavailable or full.'))},[value,key,ready])
@@ -33,7 +34,7 @@ function PlayerArtwork({sources}:{sources:string[]}){
 
 export function App(){
   const [notice,setNotice]=useState('')
-  const [saved,save]=usePersist<Partial<Settings>>('preferences',{},setNotice)
+  const [saved,save]=usePersist<Partial<Settings>>('preferences',{},setNotice,(stored,current)=>({...cleanPreferences(stored),...current}))
   const settings=useMemo(()=>({...defaults,...saved}),[saved])
   const update=(changes:Partial<Settings>)=>save(old=>({...old,...changes}))
   const [stored,setStored]=usePersist<Track[]>('tracks',[],setNotice)
@@ -262,7 +263,7 @@ export function App(){
   }
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
-      if(e.key==='Escape'){setPage('Radio');if(settings.mode==='immersive'||settings.mode==='cruise')update({mode:'standard'});return}
+      if(e.key==='Escape'){if(page==='Radio'&&(settings.mode==='immersive'||settings.mode==='cruise'))update({mode:'standard'});setPage('Radio');return}
       if(!settings.shortcuts||e.ctrlKey||e.metaKey||e.altKey||(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,button')))return
       if(e.code==='Space'){e.preventDefault();toggle()}
       if(e.key.toLowerCase()==='m')update({muted:!settings.muted})
@@ -324,7 +325,7 @@ export function App(){
       <div className="world-time"><span>{scene>4?'NIGHT':scene===1?'BLUE HOUR':'GOLDEN HOUR'}</span><b>{currentScene.time}</b></div>
       <div className="weather"><Weather size={26}/><div><b>{currentScene.temp}°F</b><small>{currentScene.weather}</small></div></div>
     </aside>
-    <main className="overlay">{showOverlay&&<AnimatePresence mode="wait"><Panel key={page} title={page==='Tracks'?'Track Library':page} subtitle={{Tracks:'Stream catalogue tracks or play your local collection.',Stations:'Tune the dial or switch between live radio and manual playback.',Playlists:'Build a queue for your next drive.',Settings:'Dial in your sound and cinematic experience.'}[page]??''} close={()=>navTo('Radio')} reduced={reduced}>
+    <main className={page==='Settings'?'overlay settings-overlay':'overlay'}>{showOverlay&&<AnimatePresence mode="wait"><Panel key={page} title={page==='Tracks'?'Track Library':page} subtitle={{Tracks:'Stream catalogue tracks or play your local collection.',Stations:'Tune the dial or switch between live radio and manual playback.',Playlists:'Build a queue for your next drive.',Settings:'Dial in your sound and cinematic experience.'}[page]??''} close={()=>navTo('Radio')} reduced={reduced}>
       {page==='Tracks'&&<div className="toolbar filters" aria-label="Track source">
         <button className={trackSource==='streaming'?'selected':''} aria-pressed={trackSource==='streaming'} onClick={()=>{setPlaylist(undefined);setCatalogueStation('');setTrackSource('streaming')}}><Radio size={15}/> Stream GTA catalogue</button>
         <button className={trackSource==='local'?'selected':''} aria-pressed={trackSource==='local'} onClick={()=>setTrackSource('local')}><Music2 size={15}/> Local library</button>
