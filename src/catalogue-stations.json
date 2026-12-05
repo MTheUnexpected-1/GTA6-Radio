@@ -1,0 +1,90 @@
+[
+  {
+    "id": "v-rock",
+    "name": "V-Rock"
+  },
+  {
+    "id": "vice-city-fm",
+    "name": "Vice City FM"
+  },
+  {
+    "id": "back-country-radio",
+    "name": "Back Country Radio"
+  },
+  {
+    "id": "the-sniper-of-la-perle",
+    "name": "The Sniper Of La Perle"
+  },
+  {
+    "id": "flash-fm",
+    "name": "Flash FM"
+  },
+  {
+    "id": "vcrr",
+    "name": "VCRR"
+  },
+  {
+    "id": "cocoteo-fm",
+    "name": "Cocoteo FM"
+  },
+  {
+    "id": "gloriana-blues-radio",
+    "name": "Gloriana Blues Radio"
+  },
+  {
+    "id": "stockyard-fm",
+    "name": "Stockyard FM"
+  },
+  {
+    "id": "the-chamber-106-6",
+    "name": "The Chamber 106.6"
+  },
+  {
+    "id": "leonida-jazz-radio",
+    "name": "Leonida Jazz Radio"
+  },
+  {
+    "id": "the-vault-radio",
+    "name": "The Vault Radio"
+  },
+  {
+    "id": "afrobank-fm",
+    "name": "AfroBank FM"
+  },
+  {
+    "id": "worldwide-fm",
+    "name": "Worldwide FM"
+  },
+  {
+    "id": "dirty-south-classics",
+    "name": "Dirty South Classics"
+  },
+  {
+    "id": "emotion-98-3",
+    "name": "Emotion 98.3"
+  },
+  {
+    "id": "honey-fm",
+    "name": "Honey FM"
+  },
+  {
+    "id": "kaleidoscope-fm",
+    "name": "Kaleidoscope FM"
+  },
+  {
+    "id": "la-ola",
+    "name": "La Ola"
+  },
+  {
+    "id": "symphony-fm",
+    "name": "Symphony FM"
+  },
+  {
+    "id": "radio-on-u",
+    "name": "Radio On-U"
+  },
+  {
+    "id": "circoloco-records-radio",
+    "name": "CircoLoco Records Radio"
+  }
+]

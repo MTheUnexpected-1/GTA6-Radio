@@ -1,0 +1,60 @@
+import { Palmtree, Waves, AudioLines, Mic2, Guitar, Zap } from 'lucide-react'
+import catalogueStations from './catalogue-stations.json'
+
+const demoStations = [
+  { id:'vice', name:'Vice City FM', genre:'Pop · Synth · 80s', color:'#ff55b8', icon:Palmtree },
+  { id:'wave', name:'Wave 103', genre:'Hip-Hop · R&B', color:'#efc767', icon:Waves },
+  { id:'beat', name:'The Beat', genre:'Electronic · House', color:'#ff8059', icon:AudioLines },
+  { id:'tropical', name:'Tropical 98.9', genre:'Latin · Reggaeton', color:'#51ed8e', icon:Palmtree },
+  { id:'talk', name:'East Coast Talk', genre:'Talk · News', color:'#d38cf5', icon:Mic2 },
+  { id:'rock', name:'Rock Leonida', genre:'Rock · Alternative', color:'#ff506b', icon:Guitar },
+  { id:'after', name:'After Hours', genre:'Night Drive · Ambient', color:'#52ddf8', icon:Zap },
+]
+const stationIcons = [Palmtree, Waves, AudioLines, Guitar, Mic2, Zap]
+const stationColors = ['#ff55b8','#efc767','#ff8059','#51ed8e','#d38cf5','#52ddf8']
+export const stations = catalogueStations.map((station,index)=>({
+  ...station,
+  icon:station.id==='vice-city-fm'?Palmtree:stationIcons[index%stationIcons.length],
+  color:station.id==='vice-city-fm'?'#ff55b8':stationColors[index%stationColors.length],
+}))
+export const sourceCollections = [
+  {id:'source-album',name:'GTA VI: The Album'},
+  {id:'source-trailers',name:'Trailers & Score'},
+  {id:'vice-city-night-drive',name:'Vice City Night Drive'},
+  {id:'grassrivers-airboat-country',name:'Grassrivers Airboat Country'},
+  {id:'the-chamber-pit-metal',name:'The Chamber Heavy Pit'},
+  {id:'leonida-hip-hop-trunk',name:'Leonida Trunk & Southern Rap'},
+  {id:'afrobank-gbedu-grooves',name:'AfroBank Gbedu Grooves'},
+  {id:'trailer-score-essentials',name:'GTA 6 Trailers & Score Essentials'},
+]
+export const dialOrder = ['cocoteo-fm','back-country-radio','afrobank-fm','the-chamber-106-6','flash-fm','dirty-south-classics','vcrr','v-rock','emotion-98-3','vice-city-fm','honey-fm','kaleidoscope-fm','la-ola','worldwide-fm','stockyard-fm','gloriana-blues-radio','symphony-fm','radio-on-u','leonida-jazz-radio','circoloco-records-radio','the-vault-radio','the-sniper-of-la-perle']
+export const radioDial = [
+  {id:'',name:'All',icon:AudioLines,color:'#ff55b8'},
+  ...dialOrder.flatMap(id=>stations.find(s=>s.id===id)??[]),
+  ...sourceCollections.slice(0,2).map(s=>({...s,icon:Waves,color:'#52ddf8'})),
+]
+export const collectionIncludes=(track:Track,id:string)=>id===''||Boolean(track.stationIds?.includes(id)||track.playlistIds?.includes(id))
+export const defaultStation = 'vice-city-fm'
+export const scenes = [
+  {id:'ocean',name:'Ocean Drive',area:'VICE CITY, LEONIDA',time:'7:42 PM',weather:'Partly cloudy',temp:82},
+  {id:'downtown',name:'Downtown Vice City',area:'DOWNTOWN DISTRICT',time:'8:19 PM',weather:'Clear skies',temp:80},
+  {id:'keys',name:'Leonida Keys',area:'OVERSEAS HIGHWAY',time:'7:28 PM',weather:'Clear skies',temp:83},
+  {id:'beach',name:'Vice Beach',area:'VICE BEACH, LEONIDA',time:'7:56 PM',weather:'Coastal breeze',temp:81},
+  {id:'glades',name:'Everglades',area:'WESTERN LEONIDA',time:'7:15 PM',weather:'Humid',temp:85},
+  {id:'storm',name:'Storm Run',area:'LEONIDA COAST',time:'9:04 PM',weather:'Thunderstorm',temp:74},
+  {id:'express',name:'Neon Expressway',area:'VICE CITY BYPASS',time:'10:27 PM',weather:'Light rain',temp:77},
+  {id:'midnight',name:'Midnight Cruise',area:'SOUTHERN COAST',time:'12:08 AM',weather:'Clear skies',temp:76},
+]
+export type Track = {id:string; title:string; artist?:string; album?:string; station?:string; genre?:string; duration?:number; year?:number; artwork?:string; links?:string[]; file?:Blob; demo?:string; preview?:string; youtube?:string; youtubeUrl?:string; sourceCategory?:string; categories?:string[]; primaryStationId?:string; stationIds?:string[]; playlistIds?:string[]}
+export type Asset = {id:string; kind:'video'|'art'|'logo'; target:string; file:Blob; name:string; quality?:string}
+export type Playlist = {id:string; name:string; tracks:string[]}
+export const demos:Track[] = [
+  {id:'demo-vice',title:'Neon Afterglow',artist:'Vice Drive Originals',album:'Night Signals',genre:'Synthwave',station:'vice',duration:48,demo:'/media/vice.mp3'},
+  {id:'demo-coast',title:'Last Light on the Coast',artist:'Vice Drive Originals',album:'Night Signals',genre:'Synthwave',station:'vice',duration:48,demo:'/media/coast.mp3'},
+  ...demoStations.slice(1).map((s,i)=>({id:'demo-'+s.id,title:['Bay Frequency','Overpass','Coastal Pulse','Station Ident','Redline','Night Air'][i],artist:'Vice Drive Originals',station:s.id,genre:s.genre,duration:48,demo:'/media/'+s.id+'.mp3'}))
+]
+export const idents:Track[]=demoStations.map(s=>({id:'ident-'+s.id,title:s.name+' Station ID',artist:'Vice Drive Originals',station:s.id,duration:6,demo:'/media/ident-'+s.id+'.mp3'}))
+export const defaults = {theme:'pink',neon:75,quality:'high',videoQuality:'1080p',brightness:100,saturation:105,blur:0,speed:1,rotation:45,rotate:true,crossfade:0.6,volume:.72,muted:false,low:0,mid:0,high:0,ambient:0,engine:0,rain:0,style:'waveform',intensity:80,reduced:false,grain:false,beat:true,static:false,dj:false,immersiveInfo:true,saver:30,shortcuts:true,mode:'standard',live:true}
+export type Settings = typeof defaults
+export const poster = (id:string)=>'/media/'+id+'.webp'
+export const stationId = (name:string)=>name==='vice'?defaultStation:stations.find(s=>s.name.toLowerCase()===name.toLowerCase()||s.id===name)?.id ?? name

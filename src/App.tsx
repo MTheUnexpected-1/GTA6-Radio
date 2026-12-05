@@ -1,0 +1,335 @@
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { AnimatePresence } from 'framer-motion'
+import { ChevronDown, ChevronLeft, ChevronRight, CloudLightning, CloudSun, Database, Disc3, Expand, Heart, ListMusic, MapPin, Moon, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react'
+import { defaults,defaultStation,demos,idents,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
+import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './storage'
+import { AudioEngine,playable } from './audio'
+import { VideoPanel } from './VideoPanel'
+import { Cinema } from './Cinema'
+import { Streaming,getCatalogue,type StreamTrack } from './Streaming'
+import { Assets,Library,Panel,Playlists,Preferences,StationPanel } from './Panels'
+
+function usePersist<T,>(key:string,fallback:T,report:(message:string)=>void){
+  const [value,setValue]=useState(fallback)
+  const [ready,setReady]=useState(false)
+  useEffect(()=>{
+    let active=true
+    void read(key,fallback).then(saved=>{if(active)setValue(saved)}).catch(()=>report('Local storage could not be read.')).finally(()=>{if(active)setReady(true)})
+    return ()=>{active=false}
+  },[key])
+  useEffect(()=>{if(ready)void write(key,value).catch(()=>report('Local storage is unavailable or full.'))},[value,key,ready])
+  return [value,setValue] as const
+}
+const timeText=(seconds:number)=>`${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')}`
+const previewTrack=(t:StreamTrack):Track=>({id:'stream:'+t.id,title:t.title,artist:t.artist,station:t.station,stationIds:t.stations,playlistIds:[...(t.playlists??[]),...(t.inAlbum?['source-album']:[]),...(t.inTrailer?['source-trailers']:[])],genre:t.genre,sourceCategory:t.sourceCategory,categories:t.categories,primaryStationId:t.primaryStationId,youtubeUrl:t.youtubeUrl,youtube:t.youtube,preview:t.preview,links:t.apple?[t.apple.replace('embed.music.apple.com','music.apple.com')]:undefined})
+const nav=[['Radio',Radio],['Tracks',Music2],['Stations',Disc3],['Playlists',ListMusic],['Settings',Settings2]] as const
+export function App(){
+  const [notice,setNotice]=useState('')
+  const [saved,save]=usePersist<Partial<Settings>>('preferences',{},setNotice)
+  const settings=useMemo(()=>({...defaults,...saved}),[saved])
+  const update=(changes:Partial<Settings>)=>save(old=>({...old,...changes}))
+  const [stored,setStored]=usePersist<Track[]>('tracks',[],setNotice)
+  const [assets,setAssets]=usePersist<Asset[]>('assets',[],setNotice)
+  const [favourites,setFavourites]=usePersist<string[]>('favourites',[],setNotice)
+  const [history,setHistory]=usePersist<string[]>('history',[],setNotice)
+  const [playlists,setPlaylists]=usePersist<Playlist[]>('playlists',[],setNotice)
+  const [station,setStation]=useState(()=>stations[Math.floor(Math.random()*stations.length)]?.id??defaultStation)
+  const [scene,setScene]=useState(0)
+  const [page,setPage]=useState('Radio')
+  const [trackSource,setTrackSource]=useState<'local'|'streaming'>('streaming')
+  const [registry,setRegistry]=useState<StreamTrack[]>([])
+  const [catalogueStation,setCatalogueStation]=useState('')
+  const [query,setQuery]=useState('')
+  const [playlist,setPlaylist]=useState<string>()
+  const [collapsed,setCollapsed]=useState(false)
+  const [hidden,setHidden]=useState(false)
+  const [playing,setPlaying]=useState(false)
+  const [videoOpen,setVideoOpen]=useState(false)
+  const [trackId,setTrackId]=useState('')
+  const [shuffle,setShuffle]=useState(true)
+  const [repeat,setRepeat]=useState(false)
+  const [position,setPosition]=useState(0)
+  const [duration,setDuration]=useState(0)
+  const [queue,setQueue]=useState<string[]>([])
+  const [urls,setUrls]=useState<Record<string,string>>({})
+  const [fullscreen,setFullscreen]=useState(false)
+  const [engine]=useState(()=>new AudioEngine())
+  const booted=useRef(false)
+  const offset=useRef(0)
+  const stationPositions=useRef(new Map<string,{id:string;offset:number}>())
+  const transition=useRef(0)
+  const playback=useRef(0)
+  const prepared=useRef(0)
+  const search=useRef<HTMLInputElement>(null)
+  const sceneStrip=useRef<HTMLDivElement>(null)
+  const trackList=useMemo(()=>mergeTracks(demos,stored),[stored])
+  const catalogueTracks=useMemo(()=>{
+    // Preserve every source recording and its station and discovery playlist memberships.
+    return registry.map(previewTrack)
+  },[registry])
+  const cataloguePlaylists=useMemo(()=>[...radioDial,...sourceCollections.slice(2)].map(s=>({
+    id:s.id,name:s.name,tracks:catalogueTracks.filter(t=>collectionIncludes(t,s.id)).map(t=>t.id)
+  })),[catalogueTracks])
+  const allTracks=useMemo(()=>[...catalogueTracks,...trackList],[catalogueTracks,trackList])
+  const activeStation=radioDial.find(s=>s.id===station)??radioDial[0]
+  const track=allTracks.find(t=>t.id===trackId)??idents.find(t=>t.id===trackId)??demos[0]
+  const currentScene=scenes[scene]
+  const preferenceReduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced=preferenceReduced||settings.reduced
+  const renderSettings=useMemo(()=>({...settings,reduced}),[settings,reduced])
+  const stationTracks=(id:string)=>catalogueTracks.filter(t=>collectionIncludes(t,id))
+  const available=(id:string)=>stationTracks(id).filter(playable)
+  const getVideo=(id:string)=>{
+    const asset=assets.find(a=>a.kind==='video'&&a.target===id&&a.quality===settings.videoQuality)??assets.find(a=>a.kind==='video'&&a.target===id)
+    return asset?urls[asset.id]:undefined
+  }
+  const getImage=(kind:Asset['kind'],id:string)=>{
+    const asset=assets.find(a=>a.kind===kind&&a.target===id)
+    return asset?urls[asset.id]:undefined
+  }
+  useEffect(()=>{
+    const next=Object.fromEntries(assets.map(a=>[a.id,URL.createObjectURL(a.file)]))
+    setUrls(next);return ()=>Object.values(next).forEach(URL.revokeObjectURL)
+  },[assets])
+  useEffect(()=>{
+    if(!settings.rotate||reduced)return
+    const timer=setTimeout(()=>setScene((scene+1)%scenes.length),settings.rotation*1000)
+    return ()=>clearTimeout(timer)
+  },[scene,settings.rotate,settings.rotation,reduced])
+  useEffect(()=>{
+    if(settings.mode!=='screensaver'){setHidden(false);return}
+    let timer:number
+    const wake=()=>{setHidden(false);clearTimeout(timer);timer=window.setTimeout(()=>setHidden(true),settings.saver*1000)}
+    const events=['pointermove','pointerdown','keydown']
+    events.forEach(event=>window.addEventListener(event,wake));wake()
+    return ()=>{events.forEach(event=>window.removeEventListener(event,wake));clearTimeout(timer)}
+  },[settings.mode,settings.saver])
+  useEffect(()=>{
+    const report=(event:Event)=>{engine.pause();setNotice((event as CustomEvent<string>).detail);setPlaying(false)}
+    window.addEventListener('youtube-notice',report)
+    return ()=>window.removeEventListener('youtube-notice',report)
+  },[engine])
+  useEffect(()=>{
+    if(!notice)return
+    const timer=setTimeout(()=>setNotice(''),4400)
+    return ()=>clearTimeout(timer)
+  },[notice])
+  useEffect(()=>{
+    const timer=setInterval(()=>{
+      if(!engine.playing)return
+      const media=engine.media
+      if(media){setPosition(media.currentTime);setDuration(Number.isFinite(media.duration)?media.duration:0)}
+    },220)
+    return ()=>clearInterval(timer)
+  },[engine])
+  useEffect(()=>engine.update(settings),[saved,engine])
+  useEffect(()=>{
+    const event=()=>setFullscreen(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange',event)
+    return ()=>document.removeEventListener('fullscreenchange',event)
+  },[])
+  useEffect(()=>{
+    document.documentElement.dataset.theme=settings.theme
+    document.documentElement.style.setProperty('--neon',String(settings.neon/100))
+  },[settings.theme,settings.neon])
+  useEffect(()=>()=>{
+    engine.destroy()
+  },[engine])
+  const full=()=>{
+    const operation=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
+    if(!operation)setNotice('Fullscreen is unavailable in this browser.')
+    else void operation.catch(()=>setNotice('Fullscreen is unavailable in this browser window.'))
+  }
+  const begin=async(t:Track,at=0,tuning=false,quiet=false)=>{
+    const token=++transition.current
+    try{
+      const started=await engine.play(t,at,settings,tuning)
+      if(!started||token!==transition.current)return
+      booted.current=true;offset.current=at;playback.current++
+      setTrackId(t.id);setPosition(at);setDuration(t.duration??0);setPlaying(true)
+      if(!t.id.startsWith('ident-'))setHistory(old=>[t.id,...old.filter(id=>id!==t.id)].slice(0,150))
+    }catch{
+      if(token===transition.current){
+        setPlaying(engine.playing)
+        if(!quiet)setNotice(t.youtube?'YouTube could not load. Check your connection and try again.':t.preview?'This Apple Music preview is unavailable. Try another track.':'This audio file could not be played by the browser.')
+      }
+    }
+  }
+  const tune=(id:string)=>{
+    if(settings.live&&collectionIncludes(track,station)){
+      if(id===station&&playing)return
+      stationPositions.current.set(station,{id:track.id,offset:engine.media?.currentTime??0})
+    }
+    setStation(id);setCatalogueStation(id);setTrackSource('streaming');setQueue([]);update({live:true})
+    const list=available(id)
+    const position=stationPositions.current.get(id)
+    const resumed=list.find(t=>t.id===position?.id)
+    const picked=resumed??list[shuffle?Math.floor(Math.random()*list.length):0]
+    if(picked)void begin(picked,resumed?position?.offset??0:0,true)
+    else {
+      ++transition.current;engine.pause();setPlaying(false);setTrackId('');setPosition(0);setDuration(0)
+      setQuery('');setCatalogueStation(id);setTrackSource('streaming');setPage('Tracks')
+    }
+  }
+  const selectTrack=(id:string,list:string[] = [])=>{
+    const picked=trackList.find(t=>t.id===id)
+    if(!picked||!playable(picked))return
+    update({live:false});setQueue(list)
+    if(picked.station&&stations.some(s=>s.id===picked.station))setStation(picked.station)
+    void begin(picked)
+  }
+  const startStream=(selection:Track,list:Track[])=>{
+    setQueue(list.map(t=>t.id))
+    const id=collectionIncludes(selection,catalogueStation)?catalogueStation:selection.stationIds?.[0]
+    if(id!==undefined)setStation(id)
+    update({live:false})
+    setPage('Radio')
+    void begin(selection)
+  }
+  useEffect(()=>{
+    let cancelled=false
+    void getCatalogue().then(rows=>{
+      if(cancelled)return
+      setRegistry(rows)
+      const initial=rows.filter(t=>(t.youtube||t.preview)&&t.stations.includes(station))
+      const first=initial[Math.floor(Math.random()*initial.length)]
+      if(first&&!transition.current)setTrackId('stream:'+first.id)
+      const policy=(navigator as Navigator & {getAutoplayPolicy?:(type:string)=>string}).getAutoplayPolicy?.('mediaelement')
+      if(first&&!transition.current&&(!policy||policy==='allowed')){
+        update({live:true})
+        void begin(previewTrack(first),0,false,true)
+      }
+    }).catch(()=>setNotice('Station catalogue could not load.'))
+    return ()=>{cancelled=true}
+  },[])
+  const toggle=()=>{
+    if(engine.playing){++transition.current;offset.current=engine.media?.currentTime??0;engine.pause();setPlaying(false);return}
+    if(settings.live||!booted.current){
+      const list=available(station)
+      const current=list.find(t=>t.id===trackId)
+      const next=current??list[shuffle?Math.floor(Math.random()*list.length):0]
+      if(next){update({live:true});void begin(next,current&&booted.current?offset.current:0);return}
+      if(settings.live){if(registry.length)tune(station);return}
+    }
+    void begin(track,booted.current?offset.current:0)
+  }
+  const skip=(direction:number,automatic=false)=>{
+    const list=settings.live?available(station):queue.length?queue.flatMap(id=>allTracks.find(t=>t.id===id&&playable(t))??[]):trackList.filter(playable)
+    if(!list.length)return
+    const index=list.findIndex(t=>t.id===track.id)
+    if(direction<0&&position>3&&!automatic){seek(0);return}
+    if(automatic&&repeat&&(!settings.live||track.preview)){void begin(track);return}
+    const alternatives=list.filter(t=>t.id!==track.id)
+    const next=shuffle&&alternatives.length?alternatives[Math.floor(Math.random()*alternatives.length)]:list[(index+direction+list.length)%list.length]
+    if(next)void begin(next)
+  }
+  engine.onEnd=()=>skip(1,true)
+  useEffect(()=>{
+    if(track.youtube||!playing||!settings.crossfade||settings.live||!duration||position<duration-settings.crossfade||position<1)return
+    const signature=playback.current
+    if(prepared.current===signature)return
+    prepared.current=signature;skip(1,true)
+  },[playing,position,duration,trackId,settings.crossfade,settings.live])
+  const seek=(value:number)=>{
+    const next=Math.max(0,Math.min(duration||track.duration||0,value))
+    if(engine.media?.src)engine.media.currentTime=next
+    offset.current=next;setPosition(next)
+  }
+  useEffect(()=>{
+    const key=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'){setPage('Radio');if(settings.mode==='immersive'||settings.mode==='cruise')update({mode:'standard'});return}
+      if(!settings.shortcuts||e.ctrlKey||e.metaKey||e.altKey||(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,button')))return
+      if(e.code==='Space'){e.preventDefault();toggle()}
+      if(e.key.toLowerCase()==='m')update({muted:!settings.muted})
+      if(e.key.toLowerCase()==='f')full()
+      if(e.key==='/'){e.preventDefault();search.current?.focus()}
+      if(e.key==='ArrowLeft')seek(position-5)
+      if(e.key==='ArrowRight')seek(position+5)
+    }
+    window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key)
+  })
+  const heart=(id:string)=>setFavourites(old=>old.includes(id)?old.filter(i=>i!==id):[...old,id])
+  const navTo=(next:string)=>{setPage(next);setPlaylist(undefined);if(next==='Tracks'){setTrackSource('streaming');setCatalogueStation('')}if(next!=='Tracks')setQuery('')}
+  const importAudio=async(files:File[])=>{
+    try{
+      const items=await Promise.all(files.map(localTrack))
+      setStored(old=>mergeTracks(old,items));setNotice(`Imported ${items.length} local audio ${items.length===1?'file':'files'}.`)
+    }catch{setNotice('An audio file could not be imported.')}
+  }
+  const importCatalogue=async(files:File[])=>{
+    try{const items=await catalogue(files[0]);setStored(old=>mergeTracks(old,items));setNotice(`Imported ${items.length} catalogue entries.`)}
+    catch(error){setNotice(error instanceof Error?error.message:'Catalogue import failed.')}
+  }
+  const art=getImage('art',track.id)||track.artwork||'/media/cover.webp'
+  const Weather=currentScene.id==='storm'?CloudLightning:scene>4?Moon:CloudSun
+  const mode=settings.mode
+  const progressDuration=trackId?(duration||track.duration||0):0
+  const showOverlay=page!=='Radio'
+  return <div className={`app mode-${mode} ${hidden?'sleeping':''} ${reduced?'reduce-motion':''}`}>
+    <Cinema scene={currentScene.id} video={getVideo(currentScene.id)} nextVideo={!reduced&&settings.rotate?getVideo(scenes[(scene+1)%scenes.length].id):undefined} settings={renderSettings} onError={setNotice}/>
+    <div className="vignette"/>
+    <header className="topbar">
+      <button className="brand" aria-label="Vice Drive FM home" onClick={()=>navTo('Radio')}><span>VICE<span className="brand-stripe">/</span>DRIVE</span><em>FM RADIO</em></button>
+      <div className="top-controls">
+        <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}</nav>
+        <label className="search"><Search size={15}/><input ref={search} aria-label="Search songs, artists or stations" placeholder="Search songs, artists or stations…" value={query} onChange={e=>{setQuery(e.target.value);setPage('Tracks');setPlaylist(undefined)}} onKeyDown={e=>{if(e.key==='Enter')setPage('Tracks')}}/><kbd>/</kbd></label>
+        <button className="icon top-tool" aria-label="Asset manager" title="Asset manager" onClick={()=>navTo('Assets')}><Database size={16}/></button>
+        <button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
+      </div>
+    </header>
+    <aside className={'stations glass '+(collapsed?'collapsed':'')} aria-label="Radio station selector">
+      <div className="station-caption"><span>RADIO STATIONS</span><button className="icon" aria-label={collapsed?'Expand station selector':'Collapse station selector'} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<ChevronRight size={15}/>:<ChevronLeft size={15}/>}</button></div>
+      <div className="station-list">{radioDial.map(s=><button key={s.id} className={'station '+(s.id===station?'active':'')} aria-pressed={s.id===station} title={s.name} onClick={()=>tune(s.id)} style={{'--station-color':s.color} as CSSProperties}>
+        {getImage('logo',s.id)?<img src={getImage('logo',s.id)} alt=""/>:<s.icon className="station-logo" strokeWidth={2.15}/>}
+        <span className="station-text"><b>{s.name}</b><small>{stationTracks(s.id).length} tracks · {available(s.id).length} playable</small></span>
+        {s.id===station&&<span className={'equalizer '+(playing?'moving':'')} aria-hidden="true"><i/><i/><i/><i/></span>}
+      </button>)}</div>
+      <button className="station-footer icon" aria-label="Show all stations" onClick={()=>navTo('Stations')}><ChevronDown size={17}/></button>
+    </aside>
+    <aside className="environment glass" aria-label="Simulated environment">
+      <div className="location"><MapPin size={16}/><div><b>{currentScene.name}</b><small>{currentScene.area}</small></div></div>
+      <div className="world-time"><span>{scene>4?'NIGHT':scene===1?'BLUE HOUR':'GOLDEN HOUR'}</span><b>{currentScene.time}</b></div>
+      <div className="weather"><Weather size={26}/><div><b>{currentScene.temp}°F</b><small>{currentScene.weather}</small></div></div>
+    </aside>
+    <main className="overlay">{showOverlay&&<AnimatePresence mode="wait"><Panel key={page} title={page==='Assets'?'Asset Manager':page==='Tracks'?'Track Library':page} subtitle={{Tracks:'Stream catalogue tracks or play your local collection.',Stations:'Tune the dial or switch between live radio and manual playback.',Playlists:'Build a queue for your next drive.',Settings:'Dial in your sound and cinematic experience.',Assets:'Add local footage, station logos and album artwork.'}[page]??''} close={()=>navTo('Radio')} reduced={reduced}>
+      {page==='Tracks'&&<div className="toolbar filters" aria-label="Track source">
+        <button className={trackSource==='streaming'?'selected':''} aria-pressed={trackSource==='streaming'} onClick={()=>{setPlaylist(undefined);setCatalogueStation('');setTrackSource('streaming')}}><Radio size={15}/> Stream GTA catalogue</button>
+        <button className={trackSource==='local'?'selected':''} aria-pressed={trackSource==='local'} onClick={()=>setTrackSource('local')}><Music2 size={15}/> Local library</button>
+      </div>}
+      {page==='Tracks'&&trackSource==='streaming'&&<Streaming tracks={catalogueTracks} query={query} active={track.id} station={catalogueStation} setStation={setCatalogueStation} shuffle={shuffle} play={startStream}/>}
+      {page==='Tracks'&&trackSource==='local'&&<Library tracks={trackList} query={query} play={selectTrack} assign={(id,value)=>{const t=trackList.find(t=>t.id===id);if(t)setStored(old=>[...old.filter(r=>r.id!==id),{...t,station:value}])}} importAudio={importAudio} importCatalogue={importCatalogue} favourites={favourites} toggle={heart} history={history} playlists={playlists} setPlaylists={setPlaylists} selectedPlaylist={playlist} setSelectedPlaylist={setPlaylist}/>}
+      {page==='Stations'&&<><div className="toolbar"><button className={'action '+(settings.live?'selected':'')} onClick={()=>{update({live:true});if(playing&&!settings.live)tune(station)}}><Radio/> Live radio</button><button className={'action '+(!settings.live?'selected':'')} onClick={()=>update({live:false})}><Music2/> Music player</button></div><StationPanel active={station} choose={tune} count={id=>stationTracks(id).length}/></>}
+      {page==='Playlists'&&<Playlists stations={cataloguePlaylists} openStation={id=>{setCatalogueStation(id);setQuery('');setTrackSource('streaming');setPage('Tracks')}} lists={playlists} setLists={setPlaylists} open={id=>{setPlaylist(id);setTrackSource('local');setPage('Tracks')}}/>}
+      {page==='Settings'&&<Preferences s={settings} update={update}/>}
+      {page==='Assets'&&<Assets assets={assets} urls={urls} tracks={trackList} save={items=>{setAssets(old=>[...old.filter(a=>!items.some(i=>i.id===a.id)),...items]);setNotice('Asset saved on this device.')}} remove={id=>setAssets(old=>old.filter(a=>a.id!==id))}/>}
+    </Panel></AnimatePresence>}</main>
+    {mode==='immersive'&&settings.immersiveInfo&&<div className="immersive-song glass"><strong>{track.title}</strong><small>{track.artist}</small></div>}
+    <button className="restore action" onClick={()=>update({mode:'standard'})}>Show controls</button>
+    <VideoPanel open={videoOpen} title={trackId&&track.youtube?track.title:undefined} close={()=>setVideoOpen(false)}/>
+    <div className="dock">
+      <div className="dock-label"><span><i/> {trackId&&track.youtube?'YOUTUBE RADIO':getVideo(currentScene.id)?'CUSTOM FOOTAGE':'SIMULATED DRIVE'}</span><button onClick={()=>navTo('Stations')}><Radio size={12}/> {settings.live?'LIVE RADIO':'MUSIC PLAYER'}</button><button className="stream-shortcut" onClick={()=>{navTo('Tracks');setCatalogueStation('');setTrackSource('streaming')}}><Music2 size={12}/> STREAM TRACKS</button></div>
+      <section className="player glass" aria-label="Music player">
+        <img className="album" alt="Album artwork" src={art} onError={e=>{if(!e.currentTarget.src.endsWith('/media/cover.webp'))e.currentTarget.src='/media/cover.webp'}}/>
+        <div className="song"><span>{activeStation.name}</span><strong>{trackId?track.title:available(station).length?'Ready to tune':'Audio unavailable'}</strong><small>{trackId?(track.artist??'Unknown artist'):'Browse the station playlist'}{track.youtube?<> · <a href={track.youtubeUrl||`https://www.youtube.com/watch?v=${track.youtube}`} target="_blank" rel="noreferrer">YouTube</a></>:track.preview&&<> · {track.links?.[0]?<a href={track.links[0]} target="_blank" rel="noreferrer">Apple Music preview</a>:'Apple Music preview'}</>}</small></div>
+        <button className={'icon favourite '+(favourites.includes(track.id)?'accent':'')} aria-label="Favourite current track" aria-pressed={favourites.includes(track.id)} onClick={()=>heart(track.id)}><Heart size={21} fill={favourites.includes(track.id)?'currentColor':'none'}/></button>
+        <div className="transport">
+          <button className={'icon optional '+(shuffle?'accent':'')} aria-label="Shuffle" aria-pressed={shuffle} title="Shuffle radios and playlists" onClick={()=>setShuffle(!shuffle)}><Shuffle size={17}/></button>
+          <button className="icon" aria-label="Previous track" onClick={()=>skip(-1)}><SkipBack size={21} fill="currentColor"/></button>
+          <button className="play" aria-label={playing?'Pause':'Play'} onClick={toggle}>{playing?<Pause fill="currentColor" size={25}/>:<Play fill="currentColor" size={24}/>}</button>
+          <button className="icon" aria-label="Next track" onClick={()=>skip(1)}><SkipForward size={21} fill="currentColor"/></button>
+          <button className={'icon optional '+(repeat?'accent':'')} aria-label="Repeat" aria-pressed={repeat} title="Repeat track in music player mode" onClick={()=>{setRepeat(!repeat);update({live:false})}}><Repeat size={18}/></button>
+        </div>
+        <div className="volume"><button className="icon" aria-label={settings.muted?'Unmute':'Mute'} onClick={()=>update({muted:!settings.muted})}>{settings.muted||settings.volume===0?<VolumeX size={21}/>:<Volume2 size={21}/>}</button><input style={{'--fill':(settings.muted?0:settings.volume*100)+'%'} as CSSProperties} aria-label="Volume" type="range" min="0" max="1" step=".01" value={settings.muted?0:settings.volume} onChange={e=>update({volume:Number(e.target.value),muted:false})}/></div>
+        <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen} onClick={()=>setVideoOpen(!videoOpen)}>Video {videoOpen?'▾':'▴'}</button><button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
+        <div className="progress"><small>{timeText(position)}</small><input aria-label="Track progress" type="range" min="0" max={progressDuration||1} step=".1" value={Math.min(position,progressDuration)} style={{'--fill':(progressDuration?position/progressDuration*100:0)+'%'} as CSSProperties} onChange={e=>seek(Number(e.target.value))}/><small>{timeText(progressDuration)}</small></div>
+      </section>
+      <section className="scenes" aria-label="Cinematic scene selector">
+        <div className="scene-strip" ref={sceneStrip}>{scenes.map((s,i)=><button className={'scene '+(i===scene?'active':'')} style={{backgroundImage:`url(${poster(s.id==='ocean'?'ocean-thumb':s.id)})`}} key={s.id} aria-pressed={i===scene} onClick={()=>setScene(i)}><span>{s.name}</span></button>)}</div>
+        <button className="icon scene-next" title="Browse scenes" aria-label="Scroll cinematic scenes" onClick={()=>{const strip=sceneStrip.current;if(strip)strip.scrollTo({left:strip.scrollLeft>0?0:strip.scrollWidth,behavior:reduced?'instant':'smooth'})}}><ChevronRight size={16}/></button>
+        <button className="auto glass" aria-label="Auto Rotate" aria-pressed={settings.rotate} onClick={()=>update({rotate:!settings.rotate})}><RotateCw size={17}/><span>Auto<br/>Rotate</span><i className={settings.rotate?'on':''}/></button>
+      </section>
+    </div>
+    <button className="mobile-settings icon" aria-label="Display settings" onClick={()=>navTo('Settings')}><SlidersHorizontal size={19}/></button>
+    {notice&&<div className="toast glass" role="status">{notice}</div>}
+  </div>
+}
