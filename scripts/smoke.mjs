@@ -1,27 +1,42 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { execFileSync } from 'node:child_process'
+import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
 await mkdir('test-results',{recursive:true})
-const temp=await mkdtemp(join(tmpdir(),'vice-smoke-'))
-const clip=join(temp,'test.webm')
-execFileSync('ffmpeg',['-loglevel','error','-y','-f','lavfi','-i','color=c=purple:s=320x180:d=2','-c:v','libvpx','-an',clip])
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage','--autoplay-policy=user-gesture-required']})
 const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1})
 page.setDefaultTimeout(12000)
 const url=process.env.VICE_TEST_URL||'http://localhost:3000/'
-const sample=await (await import('node:fs/promises')).readFile('public/media/vice.mp3')
-const mockPreviews=page=>page.route('https://audio-ssl.itunes.apple.com/**',route=>route.fulfill({status:200,contentType:'audio/mpeg',headers:{'access-control-allow-origin':'*'},body:sample}))
-await mockPreviews(page)
+const sample=await readFile('public/media/vice.mp3')
+const catalogue=JSON.parse(await readFile('public/streaming-catalogue.json','utf8'))
+const cocoteo=catalogue.filter(track=>track.stations.includes('cocoteo-fm'))
+const [firstTrack,nextTrack]=cocoteo.filter(track=>track.youtube||track.preview).map(track=>track.title)
+async function mockAudio(page){
+  await page.addInitScript(()=>{Math.random=()=>0})
+  await page.route('https://audio-ssl.itunes.apple.com/**',route=>route.fulfill({status:200,contentType:'audio/mpeg',headers:{'access-control-allow-origin':'*'},body:sample}))
+  await page.route('https://www.youtube.com/iframe_api',route=>route.fulfill({contentType:'text/javascript',body:`
+    window.YT={Player:class {
+      constructor(host,{events}) {setTimeout(()=>events.onReady(),0)}
+      loadVideoById({startSeconds}) {this.position=startSeconds;this.started=performance.now()}
+      pauseVideo() {this.position=this.getCurrentTime();this.started=undefined}
+      setVolume() {}
+      mute() {}
+      unMute() {}
+      getCurrentTime() {return (this.position||0)+(this.started?(performance.now()-this.started)/1000:0)}
+      getDuration() {return 200}
+      seekTo(seconds) {this.position=seconds;this.started=performance.now()}
+      destroy() {}
+    }}
+    window.onYouTubeIframeAPIReady()
+  `}))
+}
+await mockAudio(page)
 const errors=[]
 page.on('pageerror',error=>errors.push(error.message))
 const button=(name)=>page.getByRole('button',{name,exact:true})
 try{
   await page.goto(url)
-  await page.locator('.backplate').first().waitFor()
+  await page.locator('.song a').waitFor()
   await page.evaluate(()=>document.fonts.ready)
   await page.screenshot({path:'test-results/desktop.png'})
   if(await button('Play').count())await button('Play').click()
@@ -33,14 +48,14 @@ try{
   assert.equal(await button('Pause').count(),1)
   assert.equal(await button('Downtown Vice City').getAttribute('aria-pressed'),'true')
   await page.locator('.station').filter({hasText:'Cocoteo FM'}).click()
-  await page.waitForFunction(()=>document.querySelector('.song strong')?.textContent==='EoO')
+  await page.waitForFunction(title=>document.querySelector('.song strong')?.textContent===title,firstTrack)
   await page.waitForFunction(()=>Number(document.querySelector('[aria-label="Track progress"]').value)>0)
   await button('Next track').click()
-  await page.waitForFunction(()=>document.querySelector('.song strong')?.textContent==='Canalla')
+  await page.waitForFunction(title=>document.querySelector('.song strong')?.textContent===title,nextTrack)
   await button('Playlists').click()
-  await button('Cocoteo FM 30 tracks').click()
+  await button(`Cocoteo FM ${cocoteo.length} tracks`).click()
   await page.getByRole('heading',{name:'Cocoteo FM playlist'}).waitFor()
-  await button('Play EoO').waitFor()
+  await button(`Play ${firstTrack}`).waitFor()
   assert.equal(await button('Play Hot Together').count(),0)
   assert.equal(await page.locator('iframe').count(),0)
   console.log('Playback, station-specific next track and generated playlist passed')
@@ -60,36 +75,44 @@ try{
   await button('Create playlist').click()
   await button('Night shift · 0 tracks').waitFor()
   await button('Tracks').click()
+  await button('Local library').click()
   await page.getByLabel('Add Local Test to playlist').selectOption({label:'Night shift'})
   await button('Playlists').click()
   await button('Night shift · 1 tracks').click()
   await page.locator('h3').getByText('Night shift',{exact:true}).waitFor()
   console.log('Audio, catalogue, favourites and playlist checks passed')
-  await button('Asset manager').click()
-  await page.getByLabel('Import or replace asset').setInputFiles(clip)
-  await page.getByRole('status').getByText('Asset saved on this device.').waitFor()
+  assert.equal(await button('Asset manager').count(),0)
   await button('Radio').click()
   await button('Ocean Drive').click()
-  await page.getByText('CUSTOM FOOTAGE').waitFor()
-  await page.locator('.cinema video.visible').waitFor({state:'attached'})
+  await page.locator('.cinema video.visible[src$="/ocean.mp4"]').waitFor()
   assert.equal(await button('Pause').count(),1)
-  console.log('Video import and uninterrupted audio passed')
+  console.log('Bundled video and uninterrupted audio passed')
   await page.reload()
   await button('Unmute').waitFor()
-  await page.getByText('CUSTOM FOOTAGE').waitFor()
   await button('Tracks').click()
+  await button('Local library').click()
   await button('Favourites').click()
   await button('Play Local Test').waitFor()
   await button('Settings').click()
+  await page.getByLabel('Display mode',{exact:true}).selectOption('immersive')
   await page.getByLabel('Theme',{exact:true}).selectOption('cyan')
+  await button('Close panel').click()
+  await button('Show controls').click()
+  await button('Settings').click()
+  await page.getByLabel('Scene video quality',{exact:true}).selectOption('low')
+  await page.locator('.cinema video.visible[src$="-low.mp4"]').waitFor()
+  await page.getByLabel('Reduce motion',{exact:true}).check()
+  assert.equal(await page.locator('.cinema video').count(),0)
+  await page.getByLabel('Reduce motion',{exact:true}).uncheck()
   assert.equal(await page.locator('html').getAttribute('data-theme'),'cyan')
   await page.reload()
   await page.waitForFunction(()=>document.documentElement.dataset.theme==='cyan')
   console.log('Persisted preferences, favourites and video passed')
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1})
   mobile.setDefaultTimeout(12000)
-  await mockPreviews(mobile)
+  await mockAudio(mobile)
   await mobile.goto(url)
+  await mobile.locator('.song a').waitFor()
   await mobile.evaluate(()=>document.fonts.ready)
   await mobile.screenshot({path:'test-results/mobile.png'})
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth),390)
@@ -104,5 +127,4 @@ try{
   throw error
 } finally {
   await browser.close()
-  await rm(temp,{recursive:true,force:true})
 }

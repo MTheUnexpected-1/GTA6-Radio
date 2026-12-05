@@ -12,8 +12,33 @@ const demoStations = [
 ]
 const stationIcons = [Palmtree, Waves, AudioLines, Guitar, Mic2, Zap]
 const stationColors = ['#ff55b8','#efc767','#ff8059','#51ed8e','#d38cf5','#52ddf8']
+const stationBadges: Record<string, string> = {
+  'v-rock': 'VR',
+  'vice-city-fm': 'VC',
+  'back-country-radio': 'BC',
+  'the-sniper-of-la-perle': 'LP',
+  'flash-fm': 'FF',
+  'vcrr': 'VCRR',
+  'cocoteo-fm': 'CO',
+  'gloriana-blues-radio': 'GB',
+  'stockyard-fm': 'SY',
+  'the-chamber-106-6': '106.6',
+  'leonida-jazz-radio': 'LJ',
+  'the-vault-radio': 'TV',
+  'afrobank-fm': 'AB',
+  'worldwide-fm': 'WW',
+  'dirty-south-classics': 'DS',
+  'emotion-98-3': '98.3',
+  'honey-fm': 'HF',
+  'kaleidoscope-fm': 'KF',
+  'la-ola': 'LO',
+  'symphony-fm': 'SF',
+  'radio-on-u': 'ON-U',
+  'circoloco-records-radio': 'CC',
+}
 export const stations = catalogueStations.map((station,index)=>({
   ...station,
+  badge:stationBadges[station.id],
   icon:station.id==='vice-city-fm'?Palmtree:stationIcons[index%stationIcons.length],
   color:station.id==='vice-city-fm'?'#ff55b8':stationColors[index%stationColors.length],
 }))

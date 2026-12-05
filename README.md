@@ -1,6 +1,6 @@
 # Vice Drive FM
 
-An unofficial GTA VI-inspired cinematic radio app. React, TypeScript and Vite run the experience locally. Tailwind CSS supplies the styling foundation, with custom cinematic styling, Framer Motion and Lucide icons. Preferences and imported assets are stored in IndexedDB under the current browser origin.
+An unofficial GTA VI-inspired cinematic radio app. React, TypeScript and Vite run the experience locally. Tailwind CSS supplies the styling foundation, with custom cinematic styling, Framer Motion and Lucide icons. Preferences and local audio are stored in IndexedDB under the current browser origin.
 
 ## Start
 
@@ -25,11 +25,10 @@ The production build is written to `dist/`. The production preview runs at the U
 - **Radio** displays the chase-camera backdrop, scene selector and music player. Switch scenes without interrupting music. The automatic rotation toggle uses the interval in Settings.
 - **Stations** tunes the catalogue station playlists. Each station queues only its playable recordings and remembers its position while another station is playing. Songs with no available audio still appear in the station playlist.
 - **Tracks** imports local audio, searches catalogue metadata, filters by artist, album, genre or station, assigns stations, adds tracks to playlists, and shows favourites or recent listening history. Playing a specific row starts music player mode with the filtered tracks as the queue.
-- **Asset Manager** is the database icon in the top bar. Pick an asset type, assignment and, for video, resolution. Import again using the same assignment to replace an asset. Inspect or delete saved items from the preview grid.
 - **Settings** controls themes, neon, video, audio, equalizer, ambience, visualization, shortcuts, display modes and preference backups. Escape returns from Immersive or Cruise to the standard radio. A visible **Show controls** button also restores the full interface.
 - **Keyboard** uses Space for playback, M for mute, F for fullscreen, / for search, left and right arrows for seeking, and Escape to close a panel.
 
-## Import audio, catalogue metadata and footage
+## Import audio and catalogue metadata
 
 Audio imports accept MP3, FLAC, WAV, AAC, M4A, OGG and Opus. Decoding depends on the browser and codec. Local tags take priority over the `Artist - Track.ext` filename fallback for identifying a recording. Titles and artists are normalized when matching imports. If a file has neither an artist tag nor an artist prefix, include one in the filename to match an artist-qualified catalogue row.
 
@@ -43,24 +42,23 @@ Station values accept the displayed name or its internal identifier. Unrecognize
 
 The reference [GTA 6 Radio List tracks index](https://gta6radiolist.com/tracks) exposes a **Copy Visible List** control. Its [Terms of Service](https://gta6radiolist.com/terms) allow personal informational use and prohibit disruptive scraping. The public [robots.txt](https://gta6radiolist.com/robots.txt) allows crawling the tracks route. The app uses manual JSON/CSV import because a public bulk API and bulk reuse permission were not established. Convert permitted copied metadata to the schema above. The starter library includes only original demonstrations and does not claim to be the official game soundtrack.
 
-Pick MP4 or WebM footage for any of the eight locations. Use a 1080p, 1440p or 4K quality label to associate different encodes with the same scene. Playback prefers the selected resolution, then falls back to an available encode. Videos are silent, use cover framing and loop. Footage with matching endpoints loops most smoothly. Reduced motion pauses footage and automatic rotation.
 
 ## Architecture
 
-- `src/Cinema.tsx` handles timed presentation, dual scene buffers and next-scene preloading. A source can provide a video or animated poster independently of the audio engine.
+- `src/Cinema.tsx` handles silent inline scene video, playback speed and poster fallback independently of the audio engine.
 - `src/audio.ts` owns browser audio decks, station schedules, crossfades, tuning static, equalizer filters synthesized ambience and optional original station announcements. `src/Visualizer.tsx` draws real audio data to Canvas.
-- `src/storage.ts` handles IndexedDB, catalogue import/export and local audio metadata. `src/Panels.tsx` contains the library, asset manager and settings.
+- `src/storage.ts` handles IndexedDB, catalogue import/export and local audio metadata. `src/Panels.tsx` contains the library and settings.
 - `public/media/` includes still artwork and original demo loops. `scripts/demo.py` renders the loops locally with NumPy and FFmpeg. `scripts/layers.py` prepares the sky layers from the reference-derived source artwork.
 
 ## Verification and limits
 
-Run the browser smoke suite with Vite running. It expects Chromium at `/usr/bin/chromium`, or at `CHROMIUM_PATH`, and FFmpeg on the path.
+Run the browser smoke suite with Vite running. It expects Chromium at `/usr/bin/chromium`, or at `CHROMIUM_PATH`.
 
 ```bash
 npm run test:smoke
 ```
 
-The bundled drive is a simulated animation using still artwork, independently moving sky layers on Ocean Drive, projected road streaks, moving rain and lighting. Imported footage provides continuous physical motion. The other locations use smaller poster plates and look best with imported full-resolution videos. The app has no native 3D renderer. Live broadcasts and environmental readouts are fictional. Storage quota and media support depend on the browser. Export preferences and metadata before clearing site data. Imported binaries are kept in IndexedDB and are excluded from JSON backups.
+Each scene includes a silent H.264 MP4 loop rendered from its existing artwork, with camera motion and two resolutions. Settings can switch to the smaller video. The scene poster appears while video loads, when autoplay is unavailable, or when reduced motion is enabled. Previously imported scene videos, station logos, and artwork still display when available in local storage. Live broadcasts and environmental readouts are fictional.
 
 ## Streaming catalogue
 

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import { ChevronDown, ChevronLeft, ChevronRight, CloudLightning, CloudSun, Database, Disc3, Expand, Heart, ListMusic, MapPin, Moon, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, CloudLightning, CloudSun, Disc3, Expand, Heart, ListMusic, MapPin, Moon, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { defaults,defaultStation,demos,idents,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
 import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './storage'
 import { AudioEngine,playable } from './audio'
 import { VideoPanel } from './VideoPanel'
 import { Cinema } from './Cinema'
 import { Streaming,getCatalogue,type StreamTrack } from './Streaming'
-import { Assets,Library,Panel,Playlists,Preferences,StationPanel } from './Panels'
+import { Library,Panel,Playlists,Preferences,StationMark,StationPanel } from './Panels'
 
 function usePersist<T,>(key:string,fallback:T,report:(message:string)=>void){
   const [value,setValue]=useState(fallback)
@@ -29,7 +29,7 @@ export function App(){
   const settings=useMemo(()=>({...defaults,...saved}),[saved])
   const update=(changes:Partial<Settings>)=>save(old=>({...old,...changes}))
   const [stored,setStored]=usePersist<Track[]>('tracks',[],setNotice)
-  const [assets,setAssets]=usePersist<Asset[]>('assets',[],setNotice)
+  const [assets,setAssets]=useState<Asset[]>([])
   const [favourites,setFavourites]=usePersist<string[]>('favourites',[],setNotice)
   const [history,setHistory]=usePersist<string[]>('history',[],setNotice)
   const [playlists,setPlaylists]=usePersist<Playlist[]>('playlists',[],setNotice)
@@ -62,6 +62,8 @@ export function App(){
   const prepared=useRef(0)
   const search=useRef<HTMLInputElement>(null)
   const sceneStrip=useRef<HTMLDivElement>(null)
+  const stationList=useRef<HTMLDivElement>(null)
+  const [preferenceReduced,setPreferenceReduced]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
   const trackList=useMemo(()=>mergeTracks(demos,stored),[stored])
   const catalogueTracks=useMemo(()=>{
     // Preserve every source recording and its station and discovery playlist memberships.
@@ -74,19 +76,29 @@ export function App(){
   const activeStation=radioDial.find(s=>s.id===station)??radioDial[0]
   const track=allTracks.find(t=>t.id===trackId)??idents.find(t=>t.id===trackId)??demos[0]
   const currentScene=scenes[scene]
-  const preferenceReduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const reduced=preferenceReduced||settings.reduced
   const renderSettings=useMemo(()=>({...settings,reduced}),[settings,reduced])
   const stationTracks=(id:string)=>catalogueTracks.filter(t=>collectionIncludes(t,id))
   const available=(id:string)=>stationTracks(id).filter(playable)
   const getVideo=(id:string)=>{
     const asset=assets.find(a=>a.kind==='video'&&a.target===id&&a.quality===settings.videoQuality)??assets.find(a=>a.kind==='video'&&a.target===id)
-    return asset?urls[asset.id]:undefined
+    return (asset&&urls[asset.id])||`/media/${id}${settings.quality==='low'?'-low':''}.mp4`
   }
   const getImage=(kind:Asset['kind'],id:string)=>{
     const asset=assets.find(a=>a.kind===kind&&a.target===id)
     return asset?urls[asset.id]:undefined
   }
+  useEffect(()=>{
+    let active=true
+    void read<Asset[]>('assets',[]).then(saved=>{if(active)setAssets(saved)}).catch(()=>{})
+    return ()=>{active=false}
+  },[])
+  useEffect(()=>{
+    const preference=matchMedia('(prefers-reduced-motion: reduce)')
+    const sync=()=>setPreferenceReduced(preference.matches)
+    preference.addEventListener('change',sync)
+    return ()=>preference.removeEventListener('change',sync)
+  },[])
   useEffect(()=>{
     const next=Object.fromEntries(assets.map(a=>[a.id,URL.createObjectURL(a.file)]))
     setUrls(next);return ()=>Object.values(next).forEach(URL.revokeObjectURL)
@@ -97,13 +109,13 @@ export function App(){
     return ()=>clearTimeout(timer)
   },[scene,settings.rotate,settings.rotation,reduced])
   useEffect(()=>{
-    if(settings.mode!=='screensaver'){setHidden(false);return}
+    if(settings.mode!=='screensaver'||page!=='Radio'){setHidden(false);return}
     let timer:number
     const wake=()=>{setHidden(false);clearTimeout(timer);timer=window.setTimeout(()=>setHidden(true),settings.saver*1000)}
     const events=['pointermove','pointerdown','keydown']
     events.forEach(event=>window.addEventListener(event,wake));wake()
     return ()=>{events.forEach(event=>window.removeEventListener(event,wake));clearTimeout(timer)}
-  },[settings.mode,settings.saver])
+  },[settings.mode,settings.saver,page])
   useEffect(()=>{
     const report=(event:Event)=>{engine.pause();setNotice((event as CustomEvent<string>).detail);setPlaying(false)}
     window.addEventListener('youtube-notice',report)
@@ -122,7 +134,13 @@ export function App(){
     },220)
     return ()=>clearInterval(timer)
   },[engine])
-  useEffect(()=>engine.update(settings),[saved,engine])
+  useEffect(()=>engine.update(settings),[settings,engine])
+  useEffect(()=>{
+    for(const container of [stationList.current,sceneStrip.current]){
+      const active=container?.querySelector('[aria-pressed="true"]')
+      if(active?.getClientRects().length)active.scrollIntoView({block:'nearest',inline:'nearest'})
+    }
+  },[scene,station,collapsed,settings.mode,page])
   useEffect(()=>{
     const event=()=>setFullscreen(Boolean(document.fullscreenElement))
     document.addEventListener('fullscreenchange',event)
@@ -196,7 +214,6 @@ export function App(){
       if(first&&!transition.current)setTrackId('stream:'+first.id)
       const policy=(navigator as Navigator & {getAutoplayPolicy?:(type:string)=>string}).getAutoplayPolicy?.('mediaelement')
       if(first&&!transition.current&&(!policy||policy==='allowed')){
-        update({live:true})
         void begin(previewTrack(first),0,false,true)
       }
     }).catch(()=>setNotice('Station catalogue could not load.'))
@@ -262,25 +279,24 @@ export function App(){
   }
   const art=getImage('art',track.id)||track.artwork||'/media/cover.webp'
   const Weather=currentScene.id==='storm'?CloudLightning:scene>4?Moon:CloudSun
-  const mode=settings.mode
+  const mode=page==='Radio'?settings.mode:'standard'
   const progressDuration=trackId?(duration||track.duration||0):0
   const showOverlay=page!=='Radio'
   return <div className={`app mode-${mode} ${hidden?'sleeping':''} ${reduced?'reduce-motion':''}`}>
-    <Cinema scene={currentScene.id} video={getVideo(currentScene.id)} nextVideo={!reduced&&settings.rotate?getVideo(scenes[(scene+1)%scenes.length].id):undefined} settings={renderSettings} onError={setNotice}/>
+    <Cinema scene={currentScene.id} video={getVideo(currentScene.id)} settings={renderSettings} onError={setNotice}/>
     <div className="vignette"/>
     <header className="topbar">
       <button className="brand" aria-label="Vice Drive FM home" onClick={()=>navTo('Radio')}><span>VICE<span className="brand-stripe">/</span>DRIVE</span><em>FM RADIO</em></button>
       <div className="top-controls">
-        <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}</nav>
+        <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} aria-current={page===name?'page':undefined} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}</nav>
         <label className="search"><Search size={15}/><input ref={search} aria-label="Search songs, artists or stations" placeholder="Search songs, artists or stations…" value={query} onChange={e=>{setQuery(e.target.value);setPage('Tracks');setPlaylist(undefined)}} onKeyDown={e=>{if(e.key==='Enter')setPage('Tracks')}}/><kbd>/</kbd></label>
-        <button className="icon top-tool" aria-label="Asset manager" title="Asset manager" onClick={()=>navTo('Assets')}><Database size={16}/></button>
         <button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
       </div>
     </header>
     <aside className={'stations glass '+(collapsed?'collapsed':'')} aria-label="Radio station selector">
       <div className="station-caption"><span>RADIO STATIONS</span><button className="icon" aria-label={collapsed?'Expand station selector':'Collapse station selector'} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<ChevronRight size={15}/>:<ChevronLeft size={15}/>}</button></div>
-      <div className="station-list">{radioDial.map(s=><button key={s.id} className={'station '+(s.id===station?'active':'')} aria-pressed={s.id===station} title={s.name} onClick={()=>tune(s.id)} style={{'--station-color':s.color} as CSSProperties}>
-        {getImage('logo',s.id)?<img src={getImage('logo',s.id)} alt=""/>:<s.icon className="station-logo" strokeWidth={2.15}/>}
+      <div className="station-list" ref={stationList}>{radioDial.map(s=><button key={s.id} className={'station '+(s.id===station?'active':'')} aria-pressed={s.id===station} title={s.name} onClick={()=>tune(s.id)} style={{'--station-color':s.color} as CSSProperties}>
+        <StationMark station={s} logo={getImage('logo',s.id)}/>
         <span className="station-text"><b>{s.name}</b><small>{stationTracks(s.id).length} tracks · {available(s.id).length} playable</small></span>
         {s.id===station&&<span className={'equalizer '+(playing?'moving':'')} aria-hidden="true"><i/><i/><i/><i/></span>}
       </button>)}</div>
@@ -291,23 +307,22 @@ export function App(){
       <div className="world-time"><span>{scene>4?'NIGHT':scene===1?'BLUE HOUR':'GOLDEN HOUR'}</span><b>{currentScene.time}</b></div>
       <div className="weather"><Weather size={26}/><div><b>{currentScene.temp}°F</b><small>{currentScene.weather}</small></div></div>
     </aside>
-    <main className="overlay">{showOverlay&&<AnimatePresence mode="wait"><Panel key={page} title={page==='Assets'?'Asset Manager':page==='Tracks'?'Track Library':page} subtitle={{Tracks:'Stream catalogue tracks or play your local collection.',Stations:'Tune the dial or switch between live radio and manual playback.',Playlists:'Build a queue for your next drive.',Settings:'Dial in your sound and cinematic experience.',Assets:'Add local footage, station logos and album artwork.'}[page]??''} close={()=>navTo('Radio')} reduced={reduced}>
+    <main className="overlay">{showOverlay&&<AnimatePresence mode="wait"><Panel key={page} title={page==='Tracks'?'Track Library':page} subtitle={{Tracks:'Stream catalogue tracks or play your local collection.',Stations:'Tune the dial or switch between live radio and manual playback.',Playlists:'Build a queue for your next drive.',Settings:'Dial in your sound and cinematic experience.'}[page]??''} close={()=>navTo('Radio')} reduced={reduced}>
       {page==='Tracks'&&<div className="toolbar filters" aria-label="Track source">
         <button className={trackSource==='streaming'?'selected':''} aria-pressed={trackSource==='streaming'} onClick={()=>{setPlaylist(undefined);setCatalogueStation('');setTrackSource('streaming')}}><Radio size={15}/> Stream GTA catalogue</button>
         <button className={trackSource==='local'?'selected':''} aria-pressed={trackSource==='local'} onClick={()=>setTrackSource('local')}><Music2 size={15}/> Local library</button>
       </div>}
-      {page==='Tracks'&&trackSource==='streaming'&&<Streaming tracks={catalogueTracks} query={query} active={track.id} station={catalogueStation} setStation={setCatalogueStation} shuffle={shuffle} play={startStream}/>}
+      {page==='Tracks'&&trackSource==='streaming'&&<Streaming tracks={catalogueTracks} query={query} active={trackId} station={catalogueStation} setStation={setCatalogueStation} shuffle={shuffle} play={startStream}/>}
       {page==='Tracks'&&trackSource==='local'&&<Library tracks={trackList} query={query} play={selectTrack} assign={(id,value)=>{const t=trackList.find(t=>t.id===id);if(t)setStored(old=>[...old.filter(r=>r.id!==id),{...t,station:value}])}} importAudio={importAudio} importCatalogue={importCatalogue} favourites={favourites} toggle={heart} history={history} playlists={playlists} setPlaylists={setPlaylists} selectedPlaylist={playlist} setSelectedPlaylist={setPlaylist}/>}
-      {page==='Stations'&&<><div className="toolbar"><button className={'action '+(settings.live?'selected':'')} onClick={()=>{update({live:true});if(playing&&!settings.live)tune(station)}}><Radio/> Live radio</button><button className={'action '+(!settings.live?'selected':'')} onClick={()=>update({live:false})}><Music2/> Music player</button></div><StationPanel active={station} choose={tune} count={id=>stationTracks(id).length}/></>}
+      {page==='Stations'&&<><div className="toolbar"><button className={'action '+(settings.live?'selected':'')} aria-pressed={settings.live} onClick={()=>{update({live:true});if(playing&&!settings.live)tune(station)}}><Radio/> Live radio</button><button className={'action '+(!settings.live?'selected':'')} aria-pressed={!settings.live} onClick={()=>update({live:false})}><Music2/> Music player</button></div><StationPanel active={station} choose={tune} count={id=>stationTracks(id).length} logo={id=>getImage('logo',id)}/></>}
       {page==='Playlists'&&<Playlists stations={cataloguePlaylists} openStation={id=>{setCatalogueStation(id);setQuery('');setTrackSource('streaming');setPage('Tracks')}} lists={playlists} setLists={setPlaylists} open={id=>{setPlaylist(id);setTrackSource('local');setPage('Tracks')}}/>}
-      {page==='Settings'&&<Preferences s={settings} update={update}/>}
-      {page==='Assets'&&<Assets assets={assets} urls={urls} tracks={trackList} save={items=>{setAssets(old=>[...old.filter(a=>!items.some(i=>i.id===a.id)),...items]);setNotice('Asset saved on this device.')}} remove={id=>setAssets(old=>old.filter(a=>a.id!==id))}/>}
+      {page==='Settings'&&<Preferences s={settings} update={update} hasImportedVideo={assets.some(asset=>asset.kind==='video')}/>}
     </Panel></AnimatePresence>}</main>
     {mode==='immersive'&&settings.immersiveInfo&&<div className="immersive-song glass"><strong>{track.title}</strong><small>{track.artist}</small></div>}
     <button className="restore action" onClick={()=>update({mode:'standard'})}>Show controls</button>
     <VideoPanel open={videoOpen} title={trackId&&track.youtube?track.title:undefined} close={()=>setVideoOpen(false)}/>
     <div className="dock">
-      <div className="dock-label"><span><i/> {trackId&&track.youtube?'YOUTUBE RADIO':getVideo(currentScene.id)?'CUSTOM FOOTAGE':'SIMULATED DRIVE'}</span><button onClick={()=>navTo('Stations')}><Radio size={12}/> {settings.live?'LIVE RADIO':'MUSIC PLAYER'}</button><button className="stream-shortcut" onClick={()=>{navTo('Tracks');setCatalogueStation('');setTrackSource('streaming')}}><Music2 size={12}/> STREAM TRACKS</button></div>
+      <div className="dock-label"><span><i/> {trackId&&track.youtube?'YOUTUBE RADIO':'CINEMATIC DRIVE'}</span><button onClick={()=>navTo('Stations')}><Radio size={12}/> {settings.live?'LIVE RADIO':'MUSIC PLAYER'}</button><button className="stream-shortcut" onClick={()=>{navTo('Tracks');setCatalogueStation('');setTrackSource('streaming')}}><Music2 size={12}/> STREAM TRACKS</button></div>
       <section className="player glass" aria-label="Music player">
         <img className="album" alt="Album artwork" src={art} onError={e=>{if(!e.currentTarget.src.endsWith('/media/cover.webp'))e.currentTarget.src='/media/cover.webp'}}/>
         <div className="song"><span>{activeStation.name}</span><strong>{trackId?track.title:available(station).length?'Ready to tune':'Audio unavailable'}</strong><small>{trackId?(track.artist??'Unknown artist'):'Browse the station playlist'}{track.youtube?<> · <a href={track.youtubeUrl||`https://www.youtube.com/watch?v=${track.youtube}`} target="_blank" rel="noreferrer">YouTube</a></>:track.preview&&<> · {track.links?.[0]?<a href={track.links[0]} target="_blank" rel="noreferrer">Apple Music preview</a>:'Apple Music preview'}</>}</small></div>
@@ -329,7 +344,6 @@ export function App(){
         <button className="auto glass" aria-label="Auto Rotate" aria-pressed={settings.rotate} onClick={()=>update({rotate:!settings.rotate})}><RotateCw size={17}/><span>Auto<br/>Rotate</span><i className={settings.rotate?'on':''}/></button>
       </section>
     </div>
-    <button className="mobile-settings icon" aria-label="Display settings" onClick={()=>navTo('Settings')}><SlidersHorizontal size={19}/></button>
     {notice&&<div className="toast glass" role="status">{notice}</div>}
   </div>
 }

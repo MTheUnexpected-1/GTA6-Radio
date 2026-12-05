@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent, type ReactNode } from 'react'
-import { Download, FileAudio, ImagePlus, ListPlus, Play, Radio, Upload, Video, X, History, Heart, ExternalLink } from 'lucide-react'
+import { Download, FileAudio, ListPlus, Play, Radio, Upload, X, History, Heart, ExternalLink } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { defaults, scenes, stations, radioDial, type Asset, type Playlist, type Settings, type Track } from './data'
+import { defaults, stations, radioDial, type Playlist, type Settings, type Track } from './data'
 import { playable } from './audio'
 import { download } from './storage'
 
@@ -63,24 +63,7 @@ export function Playlists({lists,setLists,open,stations,openStation}:{lists:Play
     {lists.map(p=><div className="track-row" key={p.id}><button className="action" onClick={()=>open(p.id)}>{p.name} · {p.tracks.length} tracks</button><button className="icon" aria-label={'Delete '+p.name} onClick={()=>setLists(lists.filter(l=>l.id!==p.id))}><X size={16}/></button></div>)}
     {!lists.length&&<p className="empty">Create a playlist, then add songs from Tracks.</p>}</>
 }
-export function Assets({assets,urls,tracks,save,remove}:{assets:Asset[];urls:Record<string,string>;tracks:Track[];save:(assets:Asset[])=>void;remove:(id:string)=>void}){
-  const [kind,setKind]=useState<Asset['kind']>('video')
-  const [target,setTarget]=useState(scenes[0].id)
-  const [quality,setQuality]=useState('1080p')
-  const options=kind==='video'?scenes:kind==='logo'?stations:tracks.map(t=>({id:t.id,name:t.title}))
-  const Icon=kind==='video'?Video:ImagePlus
-  return <><div className="toolbar">
-    <select aria-label="Asset type" value={kind} onChange={e=>{const k=e.target.value as Asset['kind'];setKind(k);setTarget(k==='video'?scenes[0].id:k==='logo'?stations[0].id:tracks[0]?.id??'')}}><option value="video">Scene video</option><option value="art">Album artwork</option><option value="logo">Station logo</option></select>
-    <select aria-label="Asset assignment" value={target} onChange={e=>setTarget(e.target.value)}>{options.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select>
-    {kind==='video'&&<select aria-label="Asset video resolution" value={quality} onChange={e=>setQuality(e.target.value)}>{['1080p','1440p','4K'].map(q=><option key={q}>{q}</option>)}</select>}
-    {target&&<UploadButton label="Import or replace asset" icon={<Icon/>} accept={kind==='video'?'.mp4,.webm,video/mp4,video/webm':'image/*'} onFiles={([file])=>save([{id:[kind,target,kind==='video'?quality:''].join(':'),kind,target,file,name:file.name,quality:kind==='video'?quality:undefined}])}/>}
-  </div><div className="asset-grid">{assets.map(a=><article key={a.id}>
-    {a.kind==='video'?<video src={urls[a.id]} preload="metadata" controls muted playsInline/>:<img src={urls[a.id]} alt={a.name}/>}
-    <div><span title={a.name}>{a.name}</span><button className="icon" aria-label={'Remove '+a.name} onClick={()=>remove(a.id)}><X size={15}/></button></div>
-    <small>{(scenes.find(s=>s.id===a.target)??stations.find(s=>s.id===a.target))?.name??tracks.find(t=>t.id===a.target)?.title} {a.quality}</small>
-  </article>)}</div>{!assets.length&&<p className="empty">Imported assets stay on this device.</p>}</>
-}
-export function Preferences({s,update}:{s:Settings;update:(changes:Partial<Settings>)=>void}){
+export function Preferences({s,update,hasImportedVideo}:{s:Settings;update:(changes:Partial<Settings>)=>void;hasImportedVideo:boolean}){
   const range=(key:keyof Settings,label:string,min:number,max:number,step=1)=>{
     const value=s[key] as number
     return <label key={key} className="setting"><span>{label}<b>{step<1?value.toFixed(2):value}</b></span><input aria-label={label} type="range" min={min} max={max} step={step} value={value} onChange={e=>update({[key]:Number(e.target.value)})}/></label>
@@ -90,9 +73,9 @@ export function Preferences({s,update}:{s:Settings;update:(changes:Partial<Setti
   const choices=(...values:string[]):[string,string][]=>values.map(v=>[v,v[0].toUpperCase()+v.slice(1)])
   return <>
     <div className="settings-grid">
-      <section><h3>Interface</h3>{select('theme','Theme',[['pink','Vice Pink'],['cyan','Electric Cyan'],['orange','Sunset Orange']])}{select('mode','Display mode',choices('standard','cruise','immersive','compact','screensaver'))}{range('neon','Neon intensity',0,100)}{select('quality','Animation quality',choices('high','low'))}{toggle('reduced','Reduce motion')}{toggle('shortcuts','Keyboard shortcuts')}{toggle('immersiveInfo','Show song info in Immersive')}</section>
-      <section><h3>Cinematic</h3>{select('videoQuality','Preferred video resolution',choices('1080p','1440p','4K'))}{range('brightness','Brightness',30,155)}{range('saturation','Saturation',0,180)}{range('blur','Blur (px)',0,12)}{range('speed','Video playback speed',.5,2,.05)}{range('rotation','Scene rotation (seconds)',10,180)}{toggle('rotate','Auto rotate')}{toggle('grain','Film grain')}</section>
-      <section><h3>Audio</h3>{range('volume','Master volume',0,1,.01)}{range('crossfade','Crossfade (seconds)',0,5,.1)}{range('low','Bass (dB)',-12,12)}{range('mid','Mid (dB)',-12,12)}{range('high','Treble (dB)',-12,12)}{range('ambient','Ambient sound',0,1,.01)}{range('engine','Engine sound',0,1,.01)}{range('rain','Rain sound',0,1,.01)}{toggle('static','Radio tuning static')}</section>
+      <section><h3>Interface</h3>{select('theme','Theme',[['pink','Vice Pink'],['cyan','Electric Cyan'],['orange','Sunset Orange']])}{select('mode','Display mode',choices('standard','cruise','immersive','compact','screensaver'))}{range('neon','Neon intensity',0,100)}{select('quality','Scene video quality',choices('high','low'))}{toggle('reduced','Reduce motion')}{toggle('shortcuts','Keyboard shortcuts')}{toggle('immersiveInfo','Show song info in Immersive')}</section>
+      <section><h3>Cinematic</h3>{toggle('rotate','Auto rotate scenes')}{hasImportedVideo&&select('videoQuality','Preferred video resolution',choices('1080p','1440p','4K'))}{range('brightness','Brightness',30,155)}{range('saturation','Saturation',0,180)}{range('blur','Blur (px)',0,12)}{range('speed','Video playback speed',.5,2,.05)}{range('rotation','Scene rotation (seconds)',10,180)}{toggle('rotate','Auto rotate')}{toggle('grain','Film grain')}</section>
+      <section><h3>Audio</h3><p className="shortcut-copy">EQ, crossfade, ambience, and tuning static apply to audio files and previews.</p>{range('volume','Master volume',0,1,.01)}{range('crossfade','Crossfade (seconds)',0,5,.1)}{range('low','Bass (dB)',-12,12)}{range('mid','Mid (dB)',-12,12)}{range('high','Treble (dB)',-12,12)}{range('ambient','Ambient sound',0,1,.01)}{range('engine','Engine sound',0,1,.01)}{range('rain','Rain sound',0,1,.01)}{toggle('static','Radio tuning static')}</section>
       <section><h3>Display and shortcuts</h3>{range('saver','Screensaver delay (seconds)',10,180)}<p className="shortcut-copy">Space · Play or pause<br/>M · Mute &nbsp; F · Fullscreen<br/>← / → · Seek 5 seconds<br/>Esc · Return to radio</p></section>
     </div>
     <div className="toolbar"><button className="action" onClick={()=>download('vice-preferences.json',s)}><Download/> Export preferences</button><UploadButton label="Import preferences" accept=".json" icon={<Upload/>} onFiles={async ([file])=>{try{
@@ -105,6 +88,11 @@ export function Preferences({s,update}:{s:Settings;update:(changes:Partial<Setti
     }catch{window.alert('The preferences file must contain valid JSON.')}}}/></div>
   </>
 }
-export function StationPanel({active,choose,count}:{active:string;choose:(id:string)=>void;count:(id:string)=>number}){
-  return <div className="station-grid">{radioDial.map(s=><button key={s.id} className={'station-card '+(s.id===active?'selected':'')} onClick={()=>choose(s.id)}><s.icon color={s.color}/><div><b>{s.name}</b><small>{count(s.id)} tracks</small></div><Radio size={17}/></button>)}</div>
+export function StationMark({station,logo}:{station:typeof radioDial[number];logo?:string}){
+  if(logo)return <img className="station-mark" src={logo} alt=""/>
+  if('badge' in station)return <span className="station-mark station-badge" aria-hidden="true" style={{color:station.color}}>{station.badge}</span>
+  return <station.icon className="station-mark" color={station.color} aria-hidden="true"/>
+}
+export function StationPanel({active,choose,count,logo}:{active:string;choose:(id:string)=>void;count:(id:string)=>number;logo:(id:string)=>string|undefined}){
+  return <div className="station-grid">{radioDial.map(s=><button key={s.id} className={'station-card '+(s.id===active?'selected':'')} aria-pressed={s.id===active} onClick={()=>choose(s.id)}><StationMark station={s} logo={logo(s.id)}/><div><b>{s.name}</b><small>{count(s.id)} tracks</small></div><Radio size={17}/></button>)}</div>
 }
