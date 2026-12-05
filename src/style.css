@@ -325,3 +325,27 @@ nav button[aria-current="page"],
 @media(max-width:560px) {
   .settings-grid {grid-template-columns:1fr;gap:10px}
 }
+
+.most-played-list{margin:8px 0;padding:0;list-style:none}
+.most-played-list .track-row{gap:12px;padding-inline:8px}
+.play-count{font-variant-numeric:tabular-nums;color:#ead5e6;white-space:nowrap;font-size:12px}
+.station-text{flex:1}
+.station-text b{white-space:normal;overflow-wrap:anywhere}
+.station .station-mark:not(svg),.station-card .station-mark:not(svg){border-radius:5px}
+.station .equalizer{flex:none}
+.scene span{right:6px;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+.scene::before{background:linear-gradient(transparent 22%,#100817e8 100%)}
+.player .album{object-fit:contain;background:#190d20}
+@media(max-width:760px){
+  .stations,.environment{top:126px}
+  .stations:not(.collapsed){width:min(54vw,224px)}
+  .station{min-height:42px;height:auto;padding-block:5px}
+  .station-text b{font-size:11px}
+  .environment{min-width:0;width:min(34vw,144px)}
+  .location div{min-width:0;overflow-wrap:anywhere}
+  .backplate.ocean,.cinema:has(.backplate.ocean) video{background-position:58% center;object-position:58% center}
+  .scene-strip{grid-auto-columns:calc((100% - 12px) / 3);scroll-snap-type:x proximity}
+  .scene{scroll-snap-align:start}
+  .scenes{height:52px}
+  .overlay:not(.settings-overlay){top:122px}
+}

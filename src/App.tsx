@@ -7,7 +7,7 @@ import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './sto
 import { AudioEngine,playable } from './audio'
 import { VideoPanel } from './VideoPanel'
 import { Cinema } from './Cinema'
-import { Streaming,getCatalogue,type StreamTrack } from './Streaming'
+import { MostPlayed,Streaming,getCatalogue,type StreamTrack } from './Streaming'
 import { Library,Panel,Playlists,Preferences,StationMark,StationPanel,stationLogo,ArtworkImage } from './Panels'
 
 function usePersist<T,>(key:string,fallback:T,report:(message:string)=>void,merge?: (saved:T,current:T)=>T){
@@ -41,11 +41,13 @@ export function App(){
   const [assets,setAssets]=useState<Asset[]>([])
   const [favourites,setFavourites]=usePersist<string[]>('favourites',[],setNotice)
   const [history,setHistory]=usePersist<string[]>('history',[],setNotice)
+  const [playCounts,setPlayCounts]=usePersist<Record<string,number>>('play-counts',{},setNotice)
+  const listening=useRef<{id:string;last:number;elapsed:number}|undefined>(undefined)
   const [playlists,setPlaylists]=usePersist<Playlist[]>('playlists',[],setNotice)
   const [station,setStation]=useState(()=>stations[Math.floor(Math.random()*stations.length)]?.id??defaultStation)
   const [scene,setScene]=useState(0)
   const [page,setPage]=useState('Radio')
-  const [trackSource,setTrackSource]=useState<'local'|'streaming'>('streaming')
+  const [trackSource,setTrackSource]=useState<'local'|'streaming'|'most-played'>('streaming')
   const [registry,setRegistry]=useState<StreamTrack[]>([])
   const [catalogueStation,setCatalogueStation]=useState('')
   const [query,setQuery]=useState('')
@@ -139,7 +141,19 @@ export function App(){
     const timer=setInterval(()=>{
       if(!engine.playing)return
       const media=engine.media
-      if(media){setPosition(media.currentTime);setDuration(Number.isFinite(media.duration)?media.duration:0)}
+      if(!media)return
+      const position=media.currentTime
+      setPosition(position)
+      setDuration(Number.isFinite(media.duration)?media.duration:0)
+      const session=listening.current
+      if(!session)return
+      const progress=position-session.last
+      session.last=position
+      if(progress>0&&progress<=1.5)session.elapsed+=progress
+      if(session.elapsed>=3){
+        setPlayCounts(previous=>({...previous,[session.id]:(previous[session.id]??0)+1}))
+        listening.current=undefined
+      }
     },220)
     return ()=>clearInterval(timer)
   },[engine])
@@ -172,6 +186,9 @@ export function App(){
     try{
       const started=await engine.play(t,at,settings,tuning)
       if(!started||token!==transition.current)return
+      const continuing=at>0&&t.id===trackId&&booted.current
+      if(!continuing)listening.current=t.id.startsWith('ident-')?undefined:{id:t.id,last:at,elapsed:0}
+      else if(listening.current)listening.current.last=at
       booted.current=true;offset.current=at;playback.current++
       setTrackId(t.id);setPosition(at);setDuration(t.duration??0);setPlaying(true)
       if(!t.id.startsWith('ident-'))setHistory(old=>[t.id,...old.filter(id=>id!==t.id)].slice(0,150))
@@ -207,7 +224,7 @@ export function App(){
   }
   const startStream=(selection:Track,list:Track[])=>{
     setQueue(list.map(t=>t.id))
-    const id=collectionIncludes(selection,catalogueStation)?catalogueStation:selection.stationIds?.[0]
+    const id=catalogueStation&&collectionIncludes(selection,catalogueStation)?catalogueStation:selection.primaryStationId??selection.stationIds?.[0]
     if(id!==undefined)setStation(id)
     update({live:false})
     setPage('Radio')
@@ -259,6 +276,7 @@ export function App(){
   const seek=(value:number)=>{
     const next=Math.max(0,Math.min(duration||track.duration||0,value))
     if(engine.media?.src)engine.media.currentTime=next
+    if(listening.current)listening.current.last=next
     offset.current=next;setPosition(next)
   }
   useEffect(()=>{
@@ -313,9 +331,9 @@ export function App(){
     </header>
     <aside className={'stations glass '+(collapsed?'collapsed':'')} aria-label="Radio station selector">
       <div className="station-caption"><span>RADIO STATIONS</span><button className="icon" aria-label={collapsed?'Expand station selector':'Collapse station selector'} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<ChevronRight size={15}/>:<ChevronLeft size={15}/>}</button></div>
-      <div className="station-list" ref={stationList}>{radioDial.map(s=><button key={s.id} className={'station '+(s.id===station?'active':'')} aria-pressed={s.id===station} title={s.name} onClick={()=>tune(s.id)} style={{'--station-color':s.color} as CSSProperties}>
+      <div className="station-list" ref={stationList}>{radioDial.map(s=><button key={s.id} className={'station '+(s.id===station?'active':'')} aria-pressed={s.id===station} aria-label={`Tune ${s.name}`} title={s.name} onClick={()=>tune(s.id)} style={{'--station-color':s.color} as CSSProperties}>
         <StationMark station={s} logo={getImage('logo',s.id)}/>
-        <span className="station-text"><b>{s.name}</b><small>{stationTracks(s.id).length} tracks · {available(s.id).length} playable</small></span>
+        <span className="station-text"><b>{s.name}</b><small>{stationTracks(s.id).length} tracks</small></span>
         {s.id===station&&<span className={'equalizer '+(playing?'moving':'')} aria-hidden="true"><i/><i/><i/><i/></span>}
       </button>)}</div>
       <button className="station-footer icon" aria-label="Show all stations" onClick={()=>navTo('Stations')}><ChevronDown size={17}/></button>
@@ -329,8 +347,13 @@ export function App(){
       {page==='Tracks'&&<div className="toolbar filters" aria-label="Track source">
         <button className={trackSource==='streaming'?'selected':''} aria-pressed={trackSource==='streaming'} onClick={()=>{setPlaylist(undefined);setCatalogueStation('');setTrackSource('streaming')}}><Radio size={15}/> Stream GTA catalogue</button>
         <button className={trackSource==='local'?'selected':''} aria-pressed={trackSource==='local'} onClick={()=>setTrackSource('local')}><Music2 size={15}/> Local library</button>
+        <button className={trackSource==='most-played'?'selected':''} aria-pressed={trackSource==='most-played'} onClick={()=>setTrackSource('most-played')}>Most played</button>
       </div>}
       {page==='Tracks'&&trackSource==='streaming'&&<Streaming tracks={catalogueTracks} query={query} active={trackId} station={catalogueStation} setStation={setCatalogueStation} shuffle={shuffle} play={startStream}/>}
+      {page==='Tracks'&&trackSource==='most-played'&&<MostPlayed tracks={allTracks} counts={playCounts} query={query} active={trackId} play={(selection,list)=>{
+        if(selection.id.startsWith('stream:'))startStream(selection,list)
+        else {selectTrack(selection.id,list.map(t=>t.id));setPage('Radio')}
+      }}/>}
       {page==='Tracks'&&trackSource==='local'&&<Library tracks={trackList} query={query} play={selectTrack} assign={(id,value)=>{const t=trackList.find(t=>t.id===id);if(t)setStored(old=>[...old.filter(r=>r.id!==id),{...t,station:value}])}} importAudio={importAudio} importCatalogue={importCatalogue} favourites={favourites} toggle={heart} history={history} playlists={playlists} setPlaylists={setPlaylists} selectedPlaylist={playlist} setSelectedPlaylist={setPlaylist}/>}
       {page==='Stations'&&<><div className="toolbar"><button className={'action '+(settings.live?'selected':'')} aria-pressed={settings.live} onClick={()=>{update({live:true});if(playing&&!settings.live)tune(station)}}><Radio/> Live radio</button><button className={'action '+(!settings.live?'selected':'')} aria-pressed={!settings.live} onClick={()=>update({live:false})}><Music2/> Music player</button></div><StationPanel active={station} choose={tune} count={id=>stationTracks(id).length} logo={id=>getImage('logo',id)}/></>}
       {page==='Playlists'&&<Playlists stations={cataloguePlaylists} openStation={id=>{setCatalogueStation(id);setQuery('');setTrackSource('streaming');setPage('Tracks')}} lists={playlists} setLists={setPlaylists} open={id=>{setPlaylist(id);setTrackSource('local');setPage('Tracks')}}/>}
@@ -358,7 +381,7 @@ export function App(){
       </section>
       <section className="scenes" aria-label="Cinematic scene selector">
         <div className="scene-strip" ref={sceneStrip}>{scenes.map((s,i)=><button className={'scene '+(i===scene?'active':'')} style={{backgroundImage:`url(${poster(s.id==='ocean'?'ocean-thumb':s.id)})`}} key={s.id} aria-pressed={i===scene} onClick={()=>setScene(i)}><span>{s.name}</span></button>)}</div>
-        <button className="icon scene-next" title="Browse scenes" aria-label="Scroll cinematic scenes" onClick={()=>{const strip=sceneStrip.current;if(strip)strip.scrollTo({left:strip.scrollLeft>0?0:strip.scrollWidth,behavior:reduced?'instant':'smooth'})}}><ChevronRight size={16}/></button>
+        <button className="icon scene-next" title="Browse scenes" aria-label="Scroll cinematic scenes" onClick={()=>{const strip=sceneStrip.current;if(strip){const end=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-2;strip.scrollTo({left:end?0:strip.scrollLeft+strip.clientWidth,behavior:reduced?'instant':'smooth'})}}}><ChevronRight size={16}/></button>
         <button className="auto glass" aria-label="Auto Rotate" aria-pressed={settings.rotate} onClick={()=>update({rotate:!settings.rotate})}><RotateCw size={17}/><span>Auto<br/>Rotate</span><i className={settings.rotate?'on':''}/></button>
       </section>
     </div>

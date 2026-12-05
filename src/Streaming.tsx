@@ -95,3 +95,29 @@ export function Streaming({ tracks, query, active, station, setStation, shuffle,
     {rows.length > limit && <button className="action stream-more" onClick={() => setLimit(limit + pageSize)}>Show more tracks</button>}
   </>
 }
+
+
+export function MostPlayed({tracks,counts,query,active,play}:{
+  tracks:Track[]
+  counts:Record<string,number>
+  query:string
+  active:string
+  play:(track:Track,queue:Track[])=>void
+}){
+  const term=query.trim().toLowerCase()
+  const ranked=tracks.filter(track=>playable(track)&&counts[track.id]>0)
+    .sort((a,b)=>counts[b.id]-counts[a.id]||a.title.localeCompare(b.title))
+  const rows=ranked.filter(track=>[track.title,track.artist,track.station].some(text=>text?.toLowerCase().includes(term)))
+  return <section aria-label="Most played tracks">
+    <h3 className="playlist-heading">Most played on this device</h3>
+    <p className="shortcut-copy">A track counts after three seconds of playback.</p>
+    <ol className="most-played-list">
+      {rows.map(track=><li className={'track-row '+(active===track.id?'stream-selected':'')} key={track.id}>
+        <div className="track-meta"><b>{track.title}</b><small>{track.artist||'Unknown artist'}</small></div>
+        <span className="play-count">{counts[track.id]} {counts[track.id]===1?'play':'plays'}</span>
+        <button className="action" aria-label={`Play ${track.title}`} onClick={()=>play(track,rows)}><Play size={14}/> Play</button>
+      </li>)}
+    </ol>
+    {!rows.length&&<p className="empty">{ranked.length?'No played tracks match your search.':'Play a few tracks to start your chart.'}</p>}
+  </section>
+}
