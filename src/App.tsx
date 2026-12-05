@@ -7,7 +7,7 @@ import { AudioEngine,playable } from './audio'
 import { VideoPanel } from './VideoPanel'
 import { Cinema } from './Cinema'
 import { Streaming,getCatalogue,type StreamTrack } from './Streaming'
-import { Library,Panel,Playlists,Preferences,StationMark,StationPanel } from './Panels'
+import { Library,Panel,Playlists,Preferences,StationMark,StationPanel,officialStationLogo } from './Panels'
 
 function usePersist<T,>(key:string,fallback:T,report:(message:string)=>void){
   const [value,setValue]=useState(fallback)
@@ -23,6 +23,14 @@ function usePersist<T,>(key:string,fallback:T,report:(message:string)=>void){
 const timeText=(seconds:number)=>`${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')}`
 const previewTrack=(t:StreamTrack):Track=>({id:'stream:'+t.id,title:t.title,artist:t.artist,station:t.station,stationIds:t.stations,playlistIds:[...(t.playlists??[]),...(t.inAlbum?['source-album']:[]),...(t.inTrailer?['source-trailers']:[])],genre:t.genre,sourceCategory:t.sourceCategory,categories:t.categories,primaryStationId:t.primaryStationId,youtubeUrl:t.youtubeUrl,youtube:t.youtube,preview:t.preview,links:t.apple?[t.apple.replace('embed.music.apple.com','music.apple.com')]:undefined})
 const nav=[['Radio',Radio],['Tracks',Music2],['Stations',Disc3],['Playlists',ListMusic],['Settings',Settings2]] as const
+function PlayerArtwork({sources}:{sources:string[]}){
+  const [index,setIndex]=useState(0)
+  const source=sources[index]
+  if(!source)return <div className="album" aria-hidden="true"/>
+  return <img className="album" alt="" src={source} referrerPolicy="no-referrer"
+    onError={()=>setIndex(current=>current+1)}/>
+}
+
 export function App(){
   const [notice,setNotice]=useState('')
   const [saved,save]=usePersist<Partial<Settings>>('preferences',{},setNotice)
@@ -277,7 +285,14 @@ export function App(){
     try{const items=await catalogue(files[0]);setStored(old=>mergeTracks(old,items));setNotice(`Imported ${items.length} catalogue entries.`)}
     catch(error){setNotice(error instanceof Error?error.message:'Catalogue import failed.')}
   }
-  const art=getImage('art',track.id)||track.artwork||'/media/cover.webp'
+  const artwork=[
+    trackId?getImage('art',track.id):undefined,
+    trackId?track.artwork:undefined,
+    trackId&&track.youtube?`https://i.ytimg.com/vi/${track.youtube}/mqdefault.jpg`:undefined,
+    getImage('logo',station),
+    officialStationLogo(station),
+    '/media/cover.webp',
+  ].filter((source):source is string=>Boolean(source))
   const Weather=currentScene.id==='storm'?CloudLightning:scene>4?Moon:CloudSun
   const mode=page==='Radio'?settings.mode:'standard'
   const progressDuration=trackId?(duration||track.duration||0):0
@@ -324,7 +339,7 @@ export function App(){
     <div className="dock">
       <div className="dock-label"><span><i/> {trackId&&track.youtube?'YOUTUBE RADIO':'CINEMATIC DRIVE'}</span><button onClick={()=>navTo('Stations')}><Radio size={12}/> {settings.live?'LIVE RADIO':'MUSIC PLAYER'}</button><button className="stream-shortcut" onClick={()=>{navTo('Tracks');setCatalogueStation('');setTrackSource('streaming')}}><Music2 size={12}/> STREAM TRACKS</button></div>
       <section className="player glass" aria-label="Music player">
-        <img className="album" alt="Album artwork" src={art} onError={e=>{if(!e.currentTarget.src.endsWith('/media/cover.webp'))e.currentTarget.src='/media/cover.webp'}}/>
+        <PlayerArtwork key={JSON.stringify(artwork)} sources={artwork}/>
         <div className="song"><span>{activeStation.name}</span><strong>{trackId?track.title:available(station).length?'Ready to tune':'Audio unavailable'}</strong><small>{trackId?(track.artist??'Unknown artist'):'Browse the station playlist'}{track.youtube?<> · <a href={track.youtubeUrl||`https://www.youtube.com/watch?v=${track.youtube}`} target="_blank" rel="noreferrer">YouTube</a></>:track.preview&&<> · {track.links?.[0]?<a href={track.links[0]} target="_blank" rel="noreferrer">Apple Music preview</a>:'Apple Music preview'}</>}</small></div>
         <button className={'icon favourite '+(favourites.includes(track.id)?'accent':'')} aria-label="Favourite current track" aria-pressed={favourites.includes(track.id)} onClick={()=>heart(track.id)}><Heart size={21} fill={favourites.includes(track.id)?'currentColor':'none'}/></button>
         <div className="transport">

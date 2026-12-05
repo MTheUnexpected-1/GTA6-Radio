@@ -99,11 +99,14 @@ const stationLogos: Record<string, string> = {
   'dirty-south-classics': 'dirty-south-logo.0oparlmygi1zd.png',
 }
 
+export function officialStationLogo(id:string){
+  const file=stationLogos[id]
+  return file?`https://www.rockstargames.com/VI/_next/static/media/${file}`:undefined
+}
+
 export function StationMark({station,logo}:{station:typeof radioDial[number];logo?:string}){
   const [failed,setFailed]=useState<string[]>([])
-  const file=stationLogos[station.id]
-  const official=file&&`https://www.rockstargames.com/VI/_next/static/media/${file}`
-  const source=[logo,official].find(url=>url&&!failed.includes(url))
+  const source=[logo,officialStationLogo(station.id)].find(url=>url&&!failed.includes(url))
   if(source)return <img className="station-mark" src={source} alt="" referrerPolicy="no-referrer"
     onError={()=>setFailed(previous=>[...previous,source])}/>
   if('badge' in station)return <span className="station-mark station-badge" aria-hidden="true" style={{color:station.color}}>{station.badge}</span>
