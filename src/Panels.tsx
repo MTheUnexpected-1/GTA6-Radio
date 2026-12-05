@@ -88,8 +88,24 @@ export function Preferences({s,update,hasImportedVideo}:{s:Settings;update:(chan
     }catch{window.alert('The preferences file must contain valid JSON.')}}}/></div>
   </>
 }
+// Public station artwork hosted by Rockstar's GTA VI music page.
+const stationLogos: Record<string, string> = {
+  'circoloco-records-radio': 'circoloco-logo.0q9buq04b~df0.svg',
+  'cocoteo-fm': 'cocoteo-logo.0f_q~~9u45zf5.png',
+  'back-country-radio': 'country-logo.0_u9b8toxgaqe.png',
+  'afrobank-fm': 'afrobank-logo.0r-.t_v9b~9l_.png',
+  'the-chamber-106-6': 'chamber-logo.039x21cy5jsiv.png',
+  'flash-fm': 'flash-logo.04o~oki.8dgm0.png',
+  'dirty-south-classics': 'dirty-south-logo.0oparlmygi1zd.png',
+}
+
 export function StationMark({station,logo}:{station:typeof radioDial[number];logo?:string}){
-  if(logo)return <img className="station-mark" src={logo} alt=""/>
+  const [failed,setFailed]=useState<string[]>([])
+  const file=stationLogos[station.id]
+  const official=file&&`https://www.rockstargames.com/VI/_next/static/media/${file}`
+  const source=[logo,official].find(url=>url&&!failed.includes(url))
+  if(source)return <img className="station-mark" src={source} alt="" referrerPolicy="no-referrer"
+    onError={()=>setFailed(previous=>[...previous,source])}/>
   if('badge' in station)return <span className="station-mark station-badge" aria-hidden="true" style={{color:station.color}}>{station.badge}</span>
   return <station.icon className="station-mark" color={station.color} aria-hidden="true"/>
 }
