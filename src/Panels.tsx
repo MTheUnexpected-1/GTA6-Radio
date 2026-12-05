@@ -99,15 +99,52 @@ const stationLogos: Record<string, string> = {
   'dirty-south-classics': 'dirty-south-logo.0oparlmygi1zd.png',
 }
 
-export function officialStationLogo(id:string){
+// Additional in-game station tiles from the GTA VI Explorer gallery.
+const galleryLogos: Record<string, string> = {
+  'emotion-98-3': 'uc17c29bfcf5',
+  'gloriana-blues-radio': 'u2c53570927d',
+  'honey-fm': 'ufd6bf09db2e',
+  'kaleidoscope-fm': 'ude373e51e22',
+  'leonida-jazz-radio': 'uba05ab4c4ee',
+  'la-ola': 'u126e65a7c50',
+  'radio-on-u': 'uc5f0175e7ad',
+  'stockyard-fm': 'u105acb2a26a',
+  'symphony-fm': 'u998ce7caf79',
+  'vcrr': 'ud7e05effc43',
+  'vice-city-fm': 'uc176ec7c3d4',
+  'v-rock': 'u0becec32ec8',
+  'worldwide-fm': 'u4359c7f4810',
+}
+
+// The two hidden entries are shown in gameplay captures published by Leonida Hub.
+const galleryCaptures: Record<string, string> = {
+  'the-vault-radio': 'rueda-de-radio-con-the-vault-maka91productions-youtube-55fecde66cf8-1920x1080.jpg',
+  'the-sniper-of-la-perle': 'on-demand-con-the-sniper-of-la-perle-maka91productions-youtu-830ba4b035ea-1920x1080.jpg',
+}
+const captureBase='https://api.leonidahub.org/media/gallery/'
+
+export function stationLogo(id:string){
   const file=stationLogos[id]
-  return file?`https://www.rockstargames.com/VI/_next/static/media/${file}`:undefined
+  if(file)return `https://www.rockstargames.com/VI/_next/static/media/${file}`
+  const tile=galleryLogos[id]
+  if(tile)return `https://six.mics.dev/brands/t/${tile}.webp?v=1`
+  const capture=galleryCaptures[id]
+  return capture?captureBase+capture:undefined
+}
+
+export function ArtworkImage({source,className,onError}:{source:string;className:string;onError:()=>void}){
+  if(source.startsWith(captureBase)){
+    return <span className={className+' station-capture'} aria-hidden="true">
+      <img src={source} alt="" referrerPolicy="no-referrer" onError={onError}/>
+    </span>
+  }
+  return <img className={className} src={source} alt="" referrerPolicy="no-referrer" onError={onError}/>
 }
 
 export function StationMark({station,logo}:{station:typeof radioDial[number];logo?:string}){
   const [failed,setFailed]=useState<string[]>([])
-  const source=[logo,officialStationLogo(station.id)].find(url=>url&&!failed.includes(url))
-  if(source)return <img className="station-mark" src={source} alt="" referrerPolicy="no-referrer"
+  const source=[logo,stationLogo(station.id)].find(url=>url&&!failed.includes(url))
+  if(source)return <ArtworkImage className="station-mark" source={source}
     onError={()=>setFailed(previous=>[...previous,source])}/>
   if('badge' in station)return <span className="station-mark station-badge" aria-hidden="true" style={{color:station.color}}>{station.badge}</span>
   return <station.icon className="station-mark" color={station.color} aria-hidden="true"/>

@@ -7,7 +7,7 @@ import { AudioEngine,playable } from './audio'
 import { VideoPanel } from './VideoPanel'
 import { Cinema } from './Cinema'
 import { Streaming,getCatalogue,type StreamTrack } from './Streaming'
-import { Library,Panel,Playlists,Preferences,StationMark,StationPanel,officialStationLogo } from './Panels'
+import { Library,Panel,Playlists,Preferences,StationMark,StationPanel,stationLogo,ArtworkImage } from './Panels'
 
 function usePersist<T,>(key:string,fallback:T,report:(message:string)=>void){
   const [value,setValue]=useState(fallback)
@@ -27,7 +27,7 @@ function PlayerArtwork({sources}:{sources:string[]}){
   const [index,setIndex]=useState(0)
   const source=sources[index]
   if(!source)return <div className="album" aria-hidden="true"/>
-  return <img className="album" alt="" src={source} referrerPolicy="no-referrer"
+  return <ArtworkImage className="album" source={source}
     onError={()=>setIndex(current=>current+1)}/>
 }
 
@@ -285,12 +285,14 @@ export function App(){
     try{const items=await catalogue(files[0]);setStored(old=>mergeTracks(old,items));setNotice(`Imported ${items.length} catalogue entries.`)}
     catch(error){setNotice(error instanceof Error?error.message:'Catalogue import failed.')}
   }
-  const artwork=[
+  const stationArtwork=[getImage('logo',station),stationLogo(station)]
+  const trackArtwork=[
     trackId?getImage('art',track.id):undefined,
     trackId?track.artwork:undefined,
     trackId&&track.youtube?`https://i.ytimg.com/vi/${track.youtube}/mqdefault.jpg`:undefined,
-    getImage('logo',station),
-    officialStationLogo(station),
+  ]
+  const artwork=[
+    ...(settings.live?[...stationArtwork,...trackArtwork]:[...trackArtwork,...stationArtwork]),
     '/media/cover.webp',
   ].filter((source):source is string=>Boolean(source))
   const Weather=currentScene.id==='storm'?CloudLightning:scene>4?Moon:CloudSun

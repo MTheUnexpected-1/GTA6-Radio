@@ -271,4 +271,6 @@ nav button[aria-current="page"],
   .overlay,.mode-compact .overlay {bottom:12px;z-index:6}
 }
 
-.station-card img.station-mark{width:44px;height:40px}
+.station-card .station-mark:not(svg){width:44px;height:40px}
+.station-capture{display:inline-block;position:relative;overflow:hidden}
+.station-capture img{position:absolute;max-width:none;width:1066.667%;height:600%;left:-483.333%;top:-33.333%}
