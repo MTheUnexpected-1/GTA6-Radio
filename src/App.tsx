@@ -581,7 +581,7 @@ export function App(){
         <div className="transport">
           <button className={'icon optional '+(shuffle?'accent':'')} aria-label="Shuffle" aria-pressed={shuffle} title="Shuffle radios and playlists" onClick={()=>setShuffle(!shuffle)}><Shuffle size={17}/></button>
           <button className="icon" aria-label="Previous track" onClick={()=>skip(-1)}><SkipBack size={21} fill="currentColor"/></button>
-          <button className="play" aria-label={playing?'Pause':'Play'} onClick={toggle}>{playing?<Pause fill="currentColor" size={25}/>:<Play fill="currentColor" size={24}/>}</button>
+          <button className="play" style={{background:'linear-gradient(145deg,#e943a4,#a52470)',color:'#fff',border:'2px solid #ffc3e9',boxShadow:'0 0 18px #ff239c66',WebkitTapHighlightColor:'transparent',transition:'none'}} aria-label={playing?'Pause':'Play'} onClick={e=>{e.currentTarget.blur();toggle()}}>{playing?<Pause fill="currentColor" size={25}/>:<Play fill="currentColor" size={24}/>}</button>
           <button className="icon" aria-label="Next track" onClick={()=>skip(1)}><SkipForward size={21} fill="currentColor"/></button>
           <button className={'icon optional '+(repeat?'accent':'')} aria-label="Repeat" aria-pressed={repeat} title="Repeat track in music player mode" onClick={()=>{setRepeat(!repeat);update({live:false})}}><Repeat size={18}/></button>
         </div>
