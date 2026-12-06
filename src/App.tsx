@@ -75,8 +75,9 @@ export function App(){
   const [engine]=useState(()=>new AudioEngine())
   const booted=useRef(false)
   const unavailableAd=useRef<()=>boolean>(()=>false)
-  const adBreak=useRef<{next:Track;ad:Track}|undefined>(undefined)
-  const songsUntilAd=useRef(1)
+  const adBreak=useRef<{next:Track;ad:Track;remaining:number}|undefined>(undefined)
+  const adClock=useRef(new Map<string,number>())
+  const adTick=useRef<{id:string;position:number}|undefined>(undefined)
   const adPool=useRef<{key:string;remaining:Track[];last?:string}>({key:'',remaining:[]})
   const offset=useRef(0)
   const stationPositions=useRef(new Map<string,{id:string;offset:number}>())
@@ -215,7 +216,16 @@ export function App(){
       return false
     }
   }
-  const finishAd=()=>{
+  const finishAd=(advance=false)=>{
+    const pending=adBreak.current
+    if(advance&&pending&&pending.remaining>0&&settings.live&&settings.radioAds&&adQueue.length){
+      const ad=drawAd()
+      const current={next:pending.next,ad,remaining:pending.remaining-1}
+      adBreak.current=current
+      setVideoOpen(false)
+      void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
+      return
+    }
     const current=adBreak.current
     if(!current)return
     adBreak.current=undefined
@@ -233,7 +243,7 @@ export function App(){
       stationPositions.current.set(station,{id:track.id,offset:engine.media?.currentTime??0})
     }
     adBreak.current=undefined
-    songsUntilAd.current=1
+    adTick.current=undefined
     setStation(id);setCatalogueStation(id);setTrackSource('streaming');setQueue([]);update({live:true})
     const list=available(id)
     const position=stationPositions.current.get(id)
@@ -300,8 +310,35 @@ export function App(){
     }
     void begin(track,booted.current?offset.current:0)
   }
+  const drawAd=():Track=>{
+    const key=JSON.stringify(adQueue.map(t=>t.id))
+    const pool=adPool.current
+    if(pool.key!==key||!pool.remaining.length){
+      pool.key=key
+      pool.remaining=[...adQueue]
+      for(let i=pool.remaining.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1))
+        ;[pool.remaining[i],pool.remaining[j]]=[pool.remaining[j],pool.remaining[i]]
+      }
+      if(pool.remaining.length>1&&pool.remaining[pool.remaining.length-1].id===pool.last){
+        const i=pool.remaining.length-1
+        ;[pool.remaining[i],pool.remaining[0]]=[pool.remaining[0],pool.remaining[i]]
+      }
+    }
+    const ad=pool.remaining.pop()!
+    pool.last=ad.id
+    return ad
+  }
+  // Count actual forward media playback, not time spent paused or seeking.
+  useEffect(()=>{
+    const previous=adTick.current
+    adTick.current={id:track.id,position}
+    if(!playing||!settings.live||!settings.radioAds||isAd||track.id.startsWith('ident-')||previous?.id!==track.id)return
+    const delta=position-previous.position
+    if(delta>0&&delta<=2)adClock.current.set(station,(adClock.current.get(station)??0)+delta)
+  },[position,track.id,playing,station,settings.live,settings.radioAds,isAd])
   const skip=(direction:number,automatic=false)=>{
-    if(adBreak.current){if(isAd||!automatic)finishAd();return}
+    if(adBreak.current){if(isAd||!automatic)finishAd(automatic);return}
     const list=settings.live?available(station):queue.length?queue.flatMap(id=>allTracks.find(t=>t.id===id&&playable(t))??[]):trackList.filter(playable)
     if(!list.length)return
     const index=list.findIndex(t=>t.id===track.id)
@@ -310,26 +347,18 @@ export function App(){
     const alternatives=list.filter(t=>t.id!==track.id)
     const next=shuffle&&alternatives.length?alternatives[Math.floor(Math.random()*alternatives.length)]:list[(index+direction+list.length)%list.length]
     if(!next)return
-    if(automatic&&settings.live&&settings.radioAds&&adQueue.length&&!track.id.startsWith('ident-')&&--songsUntilAd.current<=0){
-      songsUntilAd.current=3
-      const key=JSON.stringify(adQueue.map(t=>t.id))
-      const pool=adPool.current
-      if(pool.key!==key||!pool.remaining.length){
-        pool.key=key
-        pool.remaining=[...adQueue]
-        for(let i=pool.remaining.length-1;i>0;i--){
-          const j=Math.floor(Math.random()*(i+1))
-          ;[pool.remaining[i],pool.remaining[j]]=[pool.remaining[j],pool.remaining[i]]
-        }
-        if(pool.remaining.length>1&&pool.remaining[pool.remaining.length-1].id===pool.last){
-          const i=pool.remaining.length-1
-          ;[pool.remaining[i],pool.remaining[0]]=[pool.remaining[0],pool.remaining[i]]
-        }
-      }
-      const ad=pool.remaining.pop()!
-      pool.last=ad.id
+    // Approximate the published game weight curves at song boundaries.
+    const elapsed=adClock.current.get(station)??0
+    const min=station==='kaleidoscope-fm'?267:480
+    const full=station==='kaleidoscope-fm'?500:800
+    const noAds=['radio-on-u','the-vault-radio','worldwide-fm','the-sniper-of-la-perle','source-album','source-trailers'].includes(station)
+    const chance=Math.max(0,Math.min(1,(elapsed-min)/(full-min)))
+    if(automatic&&settings.live&&settings.radioAds&&adQueue.length&&!noAds&&!track.id.startsWith('ident-')&&elapsed>=min&&Math.random()<chance){
+      adClock.current.set(station,0)
+      const count=station==='flash-fm'?3:station==='symphony-fm'?1:2
+      const ad=drawAd()
       setVideoOpen(false)
-      const current={next,ad}
+      const current={next,ad,remaining:count-1}
       adBreak.current=current
       void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
       return
@@ -339,7 +368,7 @@ export function App(){
   engine.onEnd=()=>skip(1,true)
   // Seeking in YouTube can clear its end boundary; keep the break bounded.
   useEffect(()=>{
-    if(playing&&isAd&&track.youtubeClip&&duration>0&&position>=duration)finishAd()
+    if(playing&&isAd&&track.youtubeClip&&duration>0&&position>=duration)finishAd(true)
   },[playing,isAd,track.youtubeClip,position,duration])
   useEffect(()=>{
     if(playing&&adBreak.current&&(!settings.radioAds||!settings.live))finishAd()
@@ -474,7 +503,7 @@ export function App(){
           <button className={'icon optional '+(repeat?'accent':'')} aria-label="Repeat" aria-pressed={repeat} title="Repeat track in music player mode" onClick={()=>{setRepeat(!repeat);update({live:false})}}><Repeat size={18}/></button>
         </div>
         <div className="volume"><button className="icon" aria-label={settings.muted?'Unmute':'Mute'} onClick={()=>update({muted:!settings.muted})}>{settings.muted||settings.volume===0?<VolumeX size={21}/>:<Volume2 size={21}/>}</button><input style={{'--fill':(settings.muted?0:settings.volume*100)+'%'} as CSSProperties} aria-label="Volume" type="range" min="0" max="1" step=".01" value={settings.muted?0:settings.volume} onChange={e=>update({volume:Number(e.target.value),muted:false})}/></div>
-        <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen} onClick={()=>setVideoOpen(!videoOpen)}>Video {videoOpen?'▾':'▴'}</button>{isAd&&<button className="video-toggle" onClick={finishAd}>Skip ad</button>}<button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
+        <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen} onClick={()=>setVideoOpen(!videoOpen)}>Video {videoOpen?'▾':'▴'}</button>{isAd&&<button className="video-toggle" onClick={()=>finishAd(true)}>Skip ad</button>}<button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
         <div className="progress"><small>{timeText(position)}</small><input aria-label="Track progress" type="range" min="0" max={progressDuration||1} step=".1" value={Math.min(position,progressDuration)} style={{'--fill':(progressDuration?position/progressDuration*100:0)+'%'} as CSSProperties} onChange={e=>seek(Number(e.target.value))}/><small>{timeText(progressDuration)}</small></div>
       </section>
       <section className="scenes" aria-label="Cinematic scene selector">
