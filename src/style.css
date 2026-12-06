@@ -569,3 +569,18 @@ nav button[aria-current="page"],
 .vice-cover{background:rgba(25,12,35,.38);backdrop-filter:blur(14px);padding:14px;box-sizing:border-box}
 .vice-cover .album{object-fit:contain!important}
 .vice-spectrum{display:none}
+
+/* Reference composition: two balanced dashboard halves and a separate mode rail. */
+.vice-dashboard{position:absolute;left:10.3%;right:2.2%;top:25%;bottom:23%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto;align-items:center;gap:18px 24px}
+.vice-dashboard .vice-now{position:static;transform:none;max-width:none;min-width:0;gap:clamp(12px,2vw,30px)}
+.vice-dashboard .vice-cover{width:40%;max-width:270px;padding:10px;border:2px solid #ff9edc;box-shadow:0 0 20px #ff36a888,inset 0 0 12px #ff36a855}
+.vice-dashboard .vice-now-copy{max-width:none;flex:1}.vice-dashboard h1{font-size:clamp(24px,3.2vw,58px)}
+.vice-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}.vice-tags span,.vice-modes span{border:1px solid #ffffff70;background:#1a102a66;border-radius:22px;padding:7px 12px;font-size:12px;backdrop-filter:blur(15px)}
+.vice-previews{display:grid;grid-template-columns:1fr 1fr;gap:16px;min-width:0}
+.vice-preview{aspect-ratio:1.1;min-height:0;border:2px solid #ff91d1;border-radius:25px;background-color:#361b4a;background-size:cover;background-position:center;display:flex;align-items:flex-end;justify-content:center;text-align:center;padding:14px;box-shadow:0 0 20px #ff399966;overflow:hidden}
+.vice-preview.cruise{border-color:#7defff;box-shadow:0 0 20px #46ddea55;background-color:#183b50}
+.vice-preview h2{font-style:italic;font-size:clamp(20px,2.2vw,40px);color:#ffb9e5;margin:4px 0;text-shadow:0 0 12px #ff249e}.vice-preview p{font-size:clamp(11px,1vw,15px);margin:4px 0 12px}.vice-preview b{display:inline-block;border:1px solid #ff92ce;border-radius:20px;padding:5px 12px;color:#ffc0e6;font-size:10px;letter-spacing:.1em}
+.vice-modes{display:flex;gap:10px;grid-column:1/-1}.vice-modes span{font-size:15px;min-width:100px;text-align:center}.vice-modes small{display:block;font-size:10px}.vice-modes .current{background:#ff36985c;border-color:#ffb5e2;box-shadow:0 0 15px #ff379c88}
+@media(min-width:761px){.topbar .brand{flex-basis:clamp(95px,10vw,165px);width:clamp(95px,10vw,165px)}.topbar .brand-logo{width:clamp(85px,9vw,145px)!important}.player .play{box-shadow:0 0 22px #ff239caa;border:2px solid #ffc3e9}.stations{border-radius:30px}}
+@media(max-width:760px){.vice-dashboard{left:60px;right:10px;top:185px;bottom:250px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:10px;overflow-y:auto}.vice-dashboard .vice-now{display:flex;gap:10px}.vice-dashboard .vice-cover{width:30%;padding:5px}.vice-dashboard h1{font-size:clamp(19px,5vw,30px)}.vice-tags{display:none}.vice-previews{gap:8px}.vice-preview{aspect-ratio:auto;min-height:100px;border-radius:13px;padding:8px}.vice-preview h2{font-size:17px}.vice-preview p{display:none}.vice-preview b{font-size:8px;padding:4px 6px}.vice-modes{display:none}}
+@media(max-height:650px){.vice-dashboard{display:none}}
