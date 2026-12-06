@@ -1,7 +1,7 @@
 import { cleanPreferences } from './preferences'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import { CarFront, Monitor, Clock, CloudSun, Moon, ChevronDown, ChevronLeft, ChevronRight, Disc3, Expand, Heart, ListMusic, MapPin, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { UserRound, CarFront, Monitor, Clock, CloudSun, Moon, ChevronDown, ChevronLeft, ChevronRight, Disc3, Expand, Heart, ListMusic, MapPin, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { defaults,defaultStation,demos,idents,galleryAlbums,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,compilationAds,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
 import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './storage'
 import { AudioEngine,playable } from './audio'
@@ -35,6 +35,35 @@ function PlayerArtwork({sources}:{sources:string[]}){
 const playbackTipKey='radio-playback-tip-dismissed'
 function playbackTipDismissed(){
   try{return sessionStorage.getItem(playbackTipKey)==='yes'}catch{return false}
+}
+
+
+const authBase='https://ftyqcwukgtbiqieqvbxr.supabase.co/auth/v1'
+const authKey='sb_publishable_SU_VrOhkmqikee_5sNPZxQ_G_JF4P54'
+type RadioSession={access_token:string;refresh_token:string;expires_at?:number;expires_in?:number;user?:{email?:string;user_metadata?:{full_name?:string;name?:string;avatar_url?:string}}}
+const sessionKey='gta-radio-auth-v1'
+async function authRequest(path:string,body?:object,token?:string){
+ const response=await fetch(authBase+path,{method:body?'POST':'GET',headers:{apikey:authKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})})
+ if(!response.ok)throw new Error('Authentication request failed ('+response.status+').')
+ return response.status===204?null:response.json()
+}
+function AccountControl(){
+ const [session,setSession]=useState<RadioSession|null>(null)
+ const [open,setOpen]=useState(false)
+ const [error,setError]=useState('')
+ const [busy,setBusy]=useState(true)
+ const persist=(s:RadioSession|null)=>{if(s){s.expires_at=s.expires_at??Math.floor(Date.now()/1000)+(s.expires_in??3600);localStorage.setItem(sessionKey,JSON.stringify(s))}else localStorage.removeItem(sessionKey);setSession(s)}
+ useEffect(()=>{let active=true;const init=async()=>{try{
+ const url=new URL(location.href),code=url.searchParams.get('code'),verifier=sessionStorage.getItem('radio-pkce')
+ if(code&&verifier){sessionStorage.removeItem('radio-pkce');url.searchParams.delete('code');history.replaceState(null,'',url.pathname+url.search+url.hash);const s=await authRequest('/token?grant_type=pkce',{auth_code:code,code_verifier:verifier});if(active)persist(s)}
+ else {const raw=localStorage.getItem(sessionKey);if(raw){let s:RadioSession=JSON.parse(raw);if((s.expires_at??0)<Date.now()/1000+60)s=await authRequest('/token?grant_type=refresh_token',{refresh_token:s.refresh_token});else s.user=await authRequest('/user',undefined,s.access_token);if(active)persist(s)}}
+ if(url.searchParams.has('error'))throw new Error('Sign-in was cancelled or unsuccessful.')
+ }catch(e){if(active){persist(null);setError(e instanceof Error?e.message:'Sign-in failed');setOpen(true)}}finally{if(active)setBusy(false)}};void init();return()=>{active=false}},[])
+ useEffect(()=>{if(!session)return;const timer=window.setTimeout(()=>{void authRequest('/token?grant_type=refresh_token',{refresh_token:session.refresh_token}).then(persist).catch(()=>{persist(null);setError('Session expired. Please sign in again.')})},Math.max(1000,((session.expires_at??0)-Date.now()/1000-60)*1000));return()=>clearTimeout(timer)},[session])
+ const login=async(provider:string)=>{try{setError('');const bytes=crypto.getRandomValues(new Uint8Array(48));const verifier=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));const challenge=btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');sessionStorage.setItem('radio-pkce',verifier);location.assign(authBase+'/authorize?'+new URLSearchParams({provider,redirect_to:'https://radio.gtaviservice.com/',code_challenge:challenge,code_challenge_method:'s256'}))}catch{setError('Unable to start sign-in.')}}
+ const logout=async()=>{try{if(session)await authRequest('/logout?scope=local',{},session.access_token)}catch{setError('Server sign-out failed. Local session cleared.')}finally{persist(null)}}
+ const name=session?.user?.user_metadata?.full_name||session?.user?.user_metadata?.name||session?.user?.email||'Account'
+ return <><button className="icon top-tool" title={session?name:'Sign in'} aria-label={session?'Account':'Sign in'} onClick={()=>setOpen(true)} style={{flexShrink:0}}><UserRound size={18}/></button>{open&&<div role="dialog" aria-modal="true" aria-label="Radio account" onClick={()=>setOpen(false)} style={{position:'fixed',inset:0,zIndex:9999,display:'grid',placeItems:'center',background:'rgba(8,4,18,.78)',padding:16}}><section onClick={e=>e.stopPropagation()} style={{width:'min(100%,380px)',background:'#191126',color:'#fff',border:'1px solid #a84c93',borderRadius:20,padding:24,display:'grid',gap:12,boxShadow:'0 20px 80px #0009'}}><button aria-label="Close account" onClick={()=>setOpen(false)} style={{justifySelf:'end',background:'transparent',color:'white',border:0,fontSize:22}}>×</button><h2 style={{margin:0}}>{session?'Your account':'Welcome to GTA VI Radio'}</h2>{busy?<p>Checking session…</p>:session?<><p style={{overflowWrap:'anywhere'}}>{name}</p><button onClick={()=>void logout()}>Sign out</button></>:<><p>Sign in with your existing account.</p>{['google','discord','github'].map(p=><button key={p} onClick={()=>void login(p)} style={{padding:13,border:'1px solid #79536f',borderRadius:10,background:'#302039',color:'white',fontWeight:600}}>Continue with {p==='github'?'GitHub':p[0].toUpperCase()+p.slice(1)}</button>)}<button onClick={()=>setOpen(false)} style={{background:'transparent',color:'#e5b7d9',padding:10}}>Continue as guest</button></>}{error&&<p role="alert">{error}</p>}</section></div>}</>
 }
 
 export function App(){
@@ -519,7 +548,7 @@ export function App(){
       <div className="top-controls">
         <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} aria-current={page===name?'page':undefined} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}<button className={galleryOpen?"active":""} aria-expanded={galleryOpen} onClick={()=>{setPage("Radio");setGalleryOpen(v=>!v)}}><ListMusic size={16}/><span>Gallery</span></button></nav>
         <label className="search"><Search size={15}/><input ref={search} aria-label="Search songs, artists or stations" placeholder="Search songs, artists or stations…" value={query} onChange={e=>{setQuery(e.target.value);setPage('Tracks');setPlaylist(undefined)}} onKeyDown={e=>{if(e.key==='Enter')setPage('Tracks')}}/><kbd>/</kbd></label>
-        <button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
+        <AccountControl/><button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
       </div>
     </header>
     {galleryOpen&&<section className="scenes gallery-popover glass" aria-label="Cinematic scene selector" style={{flexDirection:'column',gap:6,height:'auto',minHeight:0}}>
