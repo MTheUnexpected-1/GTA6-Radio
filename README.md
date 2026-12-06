@@ -225,3 +225,7 @@ This is an unofficial fan project, not affiliated with or endorsed by Rockstar G
 Made by [MTheUnexpected](https://github.com/MTheUnexpected-1).
 
 </div>
+
+### YouTube worldwide chart
+
+Enable YouTube Data API v3 for a Google Cloud project and set a restricted API key as `YOUTUBE_DATA_API_KEY` in the Render static site's environment. The production build batches catalogue video IDs and publishes only the public view, like, and comment totals. A new deploy refreshes the snapshot. The chart shows its refresh date and stops displaying snapshots after 30 days. The build can run without the key, in which case the chart displays an unavailable state.

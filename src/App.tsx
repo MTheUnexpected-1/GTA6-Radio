@@ -9,7 +9,7 @@ import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './sto
 import { AudioEngine,playable } from './audio'
 import { VideoPanel } from './VideoPanel'
 import { Cinema } from './Cinema'
-import { MostPlayed,Streaming,getCatalogue,type StreamTrack } from './Streaming'
+import { MostPlayed,Streaming,YouTubeChart,getCatalogue,type StreamTrack } from './Streaming'
 import { Library,Panel,Playlists,Preferences,StationMark,StationPanel,stationLogo,ArtworkImage } from './Panels'
 
 function usePersist<T,>(key:string,fallback:T,report:(message:string)=>void,merge?: (saved:T,current:T)=>T){
@@ -42,14 +42,6 @@ function playbackTipDismissed(){
 
 export function App(){
   const [notice,setNotice]=useState('')
-  const [account,setAccount]=useState<AccountSession|null>(null)
-  const [listeningConsent,setListeningConsent]=usePersist<Record<string,boolean>>('share-worldwide-listening',{},setNotice)
-  const shareListening=account ? listeningConsent[account.user.id]===true : false
-  const setShareListening=(enabled:boolean)=>{
-    if(account)setListeningConsent(previous=>({...previous,[account.user.id]:enabled}))
-  }
-  const [worldwide,setWorldwide]=useState<Record<string,number>>({})
-  const [chartState,setChartState]=useState<'loading'|'ready'|'error'>('loading')
   const [tipDismissed,setTipDismissed]=useState(playbackTipDismissed)
   const [saved,save]=usePersist<Partial<Settings>>('preferences',{},setNotice,(stored,current)=>({...cleanPreferences(stored),...current}))
   const settings=useMemo(()=>({...defaults,...saved}),[saved])
@@ -92,18 +84,6 @@ export function App(){
   const albumScenes=useMemo(()=>scenes.map((s,i)=>({ ...s,index:i })).filter(s=>galleryAlbum==='all'?(!mobileGallery||['locations','screenshots','scenes'].includes(s.album)):s.album===galleryAlbum),[galleryAlbum,mobileGallery])
   const [page,setPage]=useState('Radio')
   const [trackSource,setTrackSource]=useState<'local'|'streaming'|'most-played'|'worldwide'>('streaming')
-  useEffect(()=>{
-    if(trackSource!=='worldwide')return
-    let active=true
-    setChartState('loading')
-    void supabase.rpc('radio_worldwide_chart').then(({data,error})=>{
-      if(!active)return
-      if(error){setChartState('error');return}
-      setWorldwide(Object.fromEntries((data as {track_id:string;listener_days:number}[]).map(row=>[row.track_id,row.listener_days])))
-      setChartState('ready')
-    })
-    return ()=>{active=false}
-  },[trackSource])
   const [registry,setRegistry]=useState<StreamTrack[]>([])
   const [catalogueStation,setCatalogueStation]=useState('')
   const [query,setQuery]=useState('')
@@ -236,15 +216,10 @@ export function App(){
       if(session.elapsed>=3){
         setPlayCounts(previous=>({...previous,[session.id]:(previous[session.id]??0)+1}))
         listening.current=undefined
-        if(account&&shareListening&&session.id.startsWith('stream:')){
-          void supabase.rpc('radio_record_listen',{heard_track:session.id}).then(({error})=>{
-            if(error)setNotice('This play could not be added to the worldwide chart.')
-          })
-        }
       }
     },220)
     return ()=>clearInterval(timer)
-  },[engine,account,shareListening])
+  },[engine])
   useEffect(()=>engine.update(settings),[settings,engine])
   useEffect(()=>{
     for(const container of [stationList.current,sceneStrip.current]){
@@ -565,7 +540,7 @@ export function App(){
       <div className="top-controls">
         <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} aria-current={page===name?'page':undefined} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}<button className={galleryOpen?"active":""} aria-expanded={galleryOpen} onClick={()=>{setPage("Radio");setGalleryOpen(v=>!v)}}><ListMusic size={16}/><span>Gallery</span></button></nav>
         <label className="search"><Search size={15}/><input ref={search} aria-label="Search songs, artists or stations" placeholder="Search songs, artists or stations…" value={query} onChange={e=>{setQuery(e.target.value);setPage('Tracks');setPlaylist(undefined)}} onKeyDown={e=>{if(e.key==='Enter')setPage('Tracks')}}/><kbd>/</kbd></label>
-        <AccountControl onSession={setAccount} onSync={syncLibrary} shareListening={shareListening} setShareListening={setShareListening}/><button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
+        <AccountControl onSync={syncLibrary}/><button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
       </div>
     </header>
     {galleryOpen&&<section className="scenes gallery-popover glass" aria-label="Cinematic scene selector" style={{flexDirection:'column',gap:6,height:'auto',minHeight:0}}>
@@ -610,9 +585,7 @@ export function App(){
         if(selection.id.startsWith('stream:'))startStream(selection,list)
         else {selectTrack(selection.id,list.map(t=>t.id));setPage('Radio')}
       }}/>}
-      {page==='Tracks'&&trackSource==='worldwide'&&(chartState==='ready'
-        ? <MostPlayed tracks={catalogueTracks} counts={worldwide} query={query} active={trackId} play={startStream} worldwide/>
-        : <p role="status">{chartState==='loading'?'Loading worldwide statistics…':'Worldwide statistics are currently unavailable.'}</p>)}
+      {page==='Tracks'&&trackSource==='worldwide'&&<YouTubeChart tracks={catalogueTracks} query={query} active={trackId} play={startStream}/>}
       {page==='Tracks'&&trackSource==='local'&&<Library tracks={trackList} query={query} play={selectTrack} assign={(id,value)=>{const t=trackList.find(t=>t.id===id);if(t)setStored(old=>[...old.filter(r=>r.id!==id),{...t,station:value}])}} importAudio={importAudio} importCatalogue={importCatalogue} favourites={favourites} toggle={heart} history={history} playlists={playlists} setPlaylists={setPlaylists} selectedPlaylist={playlist} setSelectedPlaylist={setPlaylist}/>}
       {page==='Stations'&&<><div className="toolbar"><button className={'action '+(settings.live?'selected':'')} aria-pressed={settings.live} onClick={()=>{update({live:true});if(playing&&!settings.live)tune(station)}}><Radio/> Live radio</button><button className={'action '+(!settings.live?'selected':'')} aria-pressed={!settings.live} onClick={()=>update({live:false})}><Music2/> Music player</button></div><StationPanel active={station} choose={tune} count={id=>stationTracks(id).length} logo={id=>getImage('logo',id)}/></>}
       {page==='Playlists'&&<Playlists stations={cataloguePlaylists} openStation={id=>{setCatalogueStation(id);setQuery('');setTrackSource('streaming');setPage('Tracks')}} lists={playlists} setLists={setPlaylists} open={id=>{setPlaylist(id);setTrackSource('local');setPage('Tracks')}}/>}
