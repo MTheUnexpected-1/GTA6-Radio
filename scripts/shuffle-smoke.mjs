@@ -10,6 +10,9 @@ try {
   const vaultRandom = (stations.findIndex(station=>station.id==='the-vault-radio')+.5)/stations.length
   await page.addInitScript(value=>{
     Math.random=()=>sessionStorage.getItem('test-vault-startup')?value:0
+    const now=Date.now.bind(Date)
+    window.broadcastAdvance=0
+    Date.now=()=>now()+window.broadcastAdvance
   },vaultRandom)
   await page.route('https://www.youtube.com/iframe_api', route => route.fulfill({
     contentType:'text/javascript',
@@ -19,14 +22,15 @@ try {
         window.finishTrack=()=>events.onStateChange({data:0})
         window.failTrack=code=>events.onError({data:code})
       }
-      loadVideoById(track) {window.loadedTracks ??= [];window.loadedTracks.push(track)}
+      loadVideoById(track) {this.position=track.startSeconds;window.loadedTracks ??= [];window.loadedTracks.push(track)}
       pauseVideo() {}
       setVolume() {}
       mute() {}
       unMute() {}
-      getCurrentTime() {return 0}
+      getCurrentTime() {return this.position??0}
       getDuration() {return 200}
       destroy() {}
+      seekTo(seconds) {this.position=seconds}
     }};window.onYouTubeIframeAPIReady();`
   }))
   await page.goto(process.env.VICE_TEST_URL || 'http://localhost:3000/', {waitUntil:'domcontentloaded'})
@@ -42,12 +46,35 @@ try {
     return title.textContent()
   }
 
-  assert.equal(await button('Shuffle').getAttribute('aria-pressed'),'true')
   const source = page.getByRole('link',{name:'Open this track in YouTube'})
   await source.waitFor()
   await page.locator('.station').filter({hasText:'Kaleidoscope FM'}).click()
   if(await button('Play').isVisible())await button('Play').click()
   await button('Pause').waitFor()
+  for(const name of ['Shuffle','Previous track','Next track','Repeat'])
+    assert.equal(await button(name).count(),0)
+  const progress=page.getByRole('slider',{name:'Track progress'})
+  assert.equal(await progress.isDisabled(),true)
+
+  const broadcastTrack=await title.textContent()
+  await nextTrack(()=>button('Tune Cocoteo FM').click())
+  await page.evaluate(()=>{window.broadcastAdvance+=45000})
+  await button('Tune Kaleidoscope FM').click()
+  await waitForTitle(broadcastTrack)
+  const resumedAt=await page.evaluate(()=>window.loadedTracks.at(-1).startSeconds)
+  assert.ok(resumedAt>=45&&resumedAt<60)
+  await nextTrack(()=>button('Tune Cocoteo FM').click())
+  await page.evaluate(()=>{window.broadcastAdvance+=165000})
+  await button('Tune Kaleidoscope FM').click()
+  await page.waitForFunction(()=>document.querySelector('.song span')?.textContent==='Kaleidoscope FM')
+  assert.notEqual(await title.textContent(),broadcastTrack)
+  assert.ok(await page.evaluate(()=>window.loadedTracks.at(-1).startSeconds)>0)
+  console.log('Live Radio advances while tuned elsewhere and hides queue controls.')
+
+  await button('Music Player').click()
+  assert.equal(await button('Shuffle').getAttribute('aria-pressed'),'true')
+  assert.equal(await progress.isEnabled(),true)
+  await progress.fill('0')
   const first = await title.textContent()
   const second = await nextTrack(()=>button('Next track').click())
   const third = await nextTrack(()=>page.evaluate(()=>window.finishTrack()))
@@ -94,7 +121,7 @@ try {
     })
   })
   await page.reload({waitUntil:'domcontentloaded'})
-  await button('MUSIC PLAYER').waitFor()
+  await page.getByRole('button',{name:'Music Player',exact:true,pressed:true}).waitFor()
   await source.waitFor()
   assert.equal(await page.locator('.song span').textContent(),'The Vault Radio')
   const loadedVideo = ()=>page.evaluate(()=>window.loadedTracks.at(-1).videoId)
@@ -125,6 +152,14 @@ try {
   await nextTrack(()=>button('Next track').click())
   assert.notEqual(await loadedVideo(),videoId(nextSource))
   console.log('YouTube error 150 closes the video and advances past the rejected recording.')
+
+  await page.setViewportSize({width:390,height:844})
+  await button('Live Radio').click()
+  assert.equal(await button('Next track').count(),0)
+  assert.equal(await page.getByText(/Coming Soon/i).count(),0)
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
+  assert.equal(await button('Music Player').isVisible(),true)
+  console.log('The mobile layout keeps both listening modes accessible without preview cards.')
 } finally {
   await browser.close()
 }

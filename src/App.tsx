@@ -3,7 +3,7 @@ import { supabase, result, type AccountSession } from './auth'
 import { cleanPreferences } from './preferences'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import { CarFront, Monitor, Clock, CloudSun, Moon, ChevronDown, ChevronLeft, ChevronRight, Disc3, Expand, Heart, ListMusic, MapPin, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { Clock, CloudSun, Moon, ChevronDown, ChevronLeft, ChevronRight, Disc3, Expand, Heart, ListMusic, MapPin, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { defaults,defaultStation,demos,idents,galleryAlbums,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,compilationAds,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
 import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './storage'
 import { AudioEngine,playable } from './audio'
@@ -35,17 +35,10 @@ function PlayerArtwork({sources}:{sources:string[]}){
     onError={()=>setIndex(current=>current+1)}/>
 }
 
-const playbackTipKey='radio-playback-tip-dismissed'
-function playbackTipDismissed(){
-  try{return sessionStorage.getItem(playbackTipKey)==='yes'}catch{return false}
-}
-
-
 type ShuffleQueue={key:string;played:string[];cursor:number;remaining:string[]}
 
 export function App(){
   const [notice,setNotice]=useState('')
-  const [tipDismissed,setTipDismissed]=useState(playbackTipDismissed)
   const [saved,save]=usePersist<Partial<Settings>>('preferences',{},setNotice,(stored,current)=>({...cleanPreferences(stored),...current}))
   const settings=useMemo(()=>({...defaults,...saved}),[saved])
   const update=(changes:Partial<Settings>)=>save(old=>({...old,...changes}))
@@ -112,7 +105,6 @@ export function App(){
   const adBreak=useRef<{next:Track;ad:Track;remaining:number;onNextStarted?:()=>void}|undefined>(undefined)
   const trialLast=useRef('')
   const trialPool=useRef<string[]>([])
-  const stationRecent=useRef(new Map<string,string[]>())
   const stationSongs=useRef(new Map<string,number>())
   const clipClock=useRef(new Map<string,number>())
   const drawTrial=():Track=>{
@@ -134,7 +126,9 @@ export function App(){
   const adTick=useRef<{id:string;position:number}|undefined>(undefined)
   const adPool=useRef<{key:string;remaining:Track[];last?:string}>({key:'',remaining:[]})
   const offset=useRef(0)
-  const stationPositions=useRef(new Map<string,{id:string;offset:number}>())
+  const [broadcastStarted]=useState(Date.now)
+  const stationPositions=useRef(new Map<string,{id:string;startedAt:number}>())
+  const broadcastDurations=useRef(new Map<string,number>())
   const transition=useRef(0)
   const playback=useRef(0)
   const prepared=useRef(0)
@@ -160,6 +154,26 @@ export function App(){
   const stationTracks=(id:string)=>catalogueTracks.filter(t=>collectionIncludes(t,id))
   const canPlay=(item:Track)=>playable(item)&&(!item.youtube||!blockedVideos.current.has(item.youtube))
   const available=(id:string)=>stationTracks(id).filter(canPlay)
+  const broadcastPosition=(id:string,list:Track[])=>{
+    if(!list.length)return
+    const anchor=stationPositions.current.get(id)
+    const first=list.findIndex(item=>item.id===anchor?.id)
+    const order=first>0?[...list.slice(first),...list.slice(0,first)]:list
+    // Untuned recordings use an estimate until the playback engine reports their duration.
+    const lengths=order.map(item=>broadcastDurations.current.get(item.id)??item.duration??(item.preview&&!item.youtube?30:180))
+    let elapsed=Math.max(0,(Date.now()-(anchor&&first>=0?anchor.startedAt:broadcastStarted))/1000)
+    elapsed%=lengths.reduce((total,length)=>total+length,0)
+    for(const [index,length] of lengths.entries()){
+      if(elapsed<length)return {track:order[index],offset:elapsed}
+      elapsed-=length
+    }
+  }
+  const rememberBroadcast=(savePosition=false)=>{
+    const anchor=stationPositions.current.get(station)
+    if(!settings.live||!playing||anchor?.id!==trackId)return
+    if(duration>0)broadcastDurations.current.set(trackId,duration)
+    if(savePosition)anchor.startedAt=Date.now()-position*1000
+  }
   const getVideo=(id:string)=>{
     const asset=assets.find(a=>a.kind==='video'&&a.target===id&&a.quality===settings.videoQuality)??assets.find(a=>a.kind==='video'&&a.target===id)
     return asset?urls[asset.id]:undefined
@@ -252,7 +266,7 @@ export function App(){
     if(!operation)fallback()
     else void operation.catch(fallback)}catch{fallback()}
   }
-  const begin=async(t:Track,at=0,tuning=false,quiet=false,onStarted?:()=>void)=>{
+  const begin=async(t:Track,at=0,tuning=false,quiet=false,onStarted?:()=>void,liveStation:string|null=settings.live?station:null)=>{
     if(t.youtube&&blockedVideos.current.has(t.youtube)){
       setNotice('This track is unavailable for embedded playback.')
       return false
@@ -268,10 +282,8 @@ export function App(){
       else if(listening.current)listening.current.last=at
       booted.current=true;offset.current=at;playback.current++
       setTrackId(t.id);setPosition(at);setDuration(t.duration??0);setPlaying(true)
-      if(musical&&!continuing&&settings.live){
-        const recent=stationRecent.current.get(station)??[]
-        stationRecent.current.set(station,[t.id,...recent.filter(id=>id!==t.id)].slice(0,100))
-      }
+      if(musical&&liveStation!==null)
+        stationPositions.current.set(liveStation,{id:t.id,startedAt:Date.now()-at*1000})
       if(musical)setHistory(old=>[t.id,...old.filter(id=>id!==t.id)].slice(0,150))
       return true
     }catch{
@@ -306,20 +318,16 @@ export function App(){
     void begin(current.next,0,false,false,current.onNextStarted)
   }
   const tune=(id:string)=>{
-    if(settings.live&&collectionIncludes(track,station)){
-      if(id===station&&playing)return
-      stationPositions.current.set(station,{id:track.id,offset:engine.media?.currentTime??0})
-    }
+    if(settings.live&&id===station&&playing)return
+    rememberBroadcast(true)
     adBreak.current=undefined
     shuffleQueue.current=undefined
     adTick.current=undefined
     setStation(id);setCatalogueStation(id);setTrackSource('streaming');setQueue([]);update({live:true})
-    const list=available(id)
-    const position=stationPositions.current.get(id)
-    const resumed=list.find(t=>t.id===position?.id)
-    const picked=resumed??list[shuffle?Math.floor(Math.random()*list.length):0]
-    if(picked){
-      void begin(picked,resumed?position?.offset??0:0,true)
+    const broadcast=broadcastPosition(id,available(id))
+    if(broadcast){
+      const {track:picked,offset}=broadcast
+      void begin(picked,offset,true,false,undefined,id)
       if(picked.youtube&&settings.radioAds&&adClips[0])engine.prepareAdPlayback(adClips[0])
     }
     else {
@@ -327,16 +335,24 @@ export function App(){
       setQuery('');setCatalogueStation(id);setTrackSource('streaming');setPage('Tracks')
     }
   }
+  const useLiveRadio=()=>{if(!settings.live)tune(station)}
+  const useMusicPlayer=()=>{
+    if(!settings.live)return
+    rememberBroadcast(true)
+    update({live:false})
+  }
   const selectTrack=(id:string,list:string[] = [])=>{
     const picked=trackList.find(t=>t.id===id)
     if(!picked||!playable(picked))return
+    rememberBroadcast(true)
     adBreak.current=undefined
     shuffleQueue.current=undefined
     update({live:false});setQueue(list)
     if(picked.station&&stations.some(s=>s.id===picked.station))setStation(picked.station)
-    void begin(picked)
+    void begin(picked,0,false,false,undefined,null)
   }
   const startStream=(selection:Track,list:Track[])=>{
+    rememberBroadcast(true)
     adBreak.current=undefined
     shuffleQueue.current=undefined
     setQueue(list.map(t=>t.id))
@@ -344,31 +360,27 @@ export function App(){
     if(id!==undefined)setStation(id)
     update({live:false})
     setPage('Radio')
-    void begin(selection)
+    void begin(selection,0,false,false,undefined,null)
   }
   useEffect(()=>{
     let cancelled=false
     void getCatalogue().then(rows=>{
       if(cancelled)return
       setRegistry(rows)
-      const initial=rows.filter(t=>(t.youtube||t.preview)&&t.stations.includes(station))
-      const first=initial[Math.floor(Math.random()*initial.length)]
-      if(first&&!transition.current)setTrackId('stream:'+first.id)
+      const initial=rows.map(previewTrack).filter(item=>collectionIncludes(item,station)&&canPlay(item))
+      const broadcast=broadcastPosition(station,initial)
+      if(broadcast&&!transition.current)setTrackId(broadcast.track.id)
       const policy=(navigator as Navigator & {getAutoplayPolicy?:(type:string)=>string}).getAutoplayPolicy?.('mediaelement')
-      if(first&&!transition.current&&(!policy||policy==='allowed')){
-        void begin(previewTrack(first),0,false,true)
+      if(broadcast&&!transition.current&&(!policy||policy==='allowed')){
+        void begin(broadcast.track,broadcast.offset,false,true)
       }
     }).catch(()=>setNotice('Station catalogue could not load.'))
     return ()=>{cancelled=true}
   },[])
   const toggle=()=>{
-    if(engine.playing){++transition.current;offset.current=engine.media?.currentTime??0;engine.pause();setPlaying(false);if(!isAd)adBreak.current=undefined;return}
-    if(isAd&&adBreak.current){
-      if(settings.live&&settings.radioAds)void begin(track,offset.current)
-      else finishAd()
-      return
-    }
-    if(settings.live||!booted.current){
+    if(engine.playing){rememberBroadcast(true);++transition.current;offset.current=engine.media?.currentTime??0;engine.pause();setPlaying(false);if(!isAd)adBreak.current=undefined;return}
+    if(settings.live){tune(station);return}
+    if(!booted.current){
       const list=available(station)
       const current=list.find(t=>t.id===trackId)
       const next=current??list[shuffle?Math.floor(Math.random()*list.length):0]
@@ -377,7 +389,6 @@ export function App(){
         if(next.youtube&&settings.radioAds&&adClips[0])engine.prepareAdPlayback(adClips[0])
         return
       }
-      if(settings.live){if(registry.length)tune(station);return}
     }
     void begin(track,booted.current?offset.current:0)
   }
@@ -413,7 +424,8 @@ export function App(){
   },[position,track.id,playing,station,settings.live,settings.radioAds,isAd])
   const skip=(direction:number,automatic=false)=>{
     if(adBreak.current){if(isAd||!automatic)finishAd(automatic);return}
-    if(automatic&&repeat&&track.id===trackId&&playable(track)){void begin(track);return}
+    if(automatic)rememberBroadcast()
+    if(automatic&&!settings.live&&repeat&&track.id===trackId&&playable(track)){void begin(track);return}
     const list=settings.live
       ?available(station)
       :queue.length
@@ -424,15 +436,10 @@ export function App(){
     if(!list.length)return
     const index=list.findIndex(t=>t.id===track.id)
     if(direction<0&&position>3&&!automatic){seek(0);return}
-    const alternatives=list.filter(t=>t.id!==track.id)
-    const windows:Record<string,number>={'afrobank-fm':28,'back-country-radio':18,'the-chamber-106-6':18,'circoloco-records-radio':11,'cocoteo-fm':23,'dirty-south-classics':25,'emotion-98-3':25,'flash-fm':64,'gloriana-blues-radio':19,'honey-fm':30,'kaleidoscope-fm':14,'leonida-jazz-radio':19,'la-ola':22,'stockyard-fm':25,'symphony-fm':10,'vcrr':30,'vice-city-fm':60,'v-rock':43}
     const experimental=automatic&&settings.live&&settings.experimentalRadio
-    const recent=(stationRecent.current.get(station)??[]).slice(0,Math.min(windows[station]??10,Math.max(0,list.length-1)))
-    const fresh=alternatives.filter(t=>!recent.includes(t.id))
-    const candidates=fresh.length?fresh:alternatives
     let next=list[(index+direction+list.length)%list.length]
     let onNextStarted:(()=>void)|undefined
-    if(shuffle){
+    if(!settings.live&&shuffle){
       const ids=[...new Set(list.map(t=>t.id))]
       const key=JSON.stringify(ids)
       let current=shuffleQueue.current
@@ -450,15 +457,11 @@ export function App(){
         // Draw only when reaching the end of the established playback order.
         const remaining=current.remaining.length?current.remaining:ids
         const eligible=remaining.filter(id=>id!==track.id)
-        const preferred=experimental?eligible.filter(id=>!recent.includes(id)):[]
-        const pool=preferred.length?preferred:eligible
-        const id=pool[Math.floor(Math.random()*pool.length)]??ids[0]
+        const id=eligible[Math.floor(Math.random()*eligible.length)]??ids[0]
         next=list.find(t=>t.id===id)!
         updated={...updated,played:[...current.played,id],remaining:remaining.filter(item=>item!==id)}
       }
       onNextStarted=()=>{if(shuffleQueue.current===current)shuffleQueue.current=updated}
-    }else if(experimental&&candidates.length){
-      next=candidates[Math.floor(Math.random()*candidates.length)]
     }
     if(!next)return
     // Approximate the published game weight curves at song boundaries.
@@ -534,6 +537,7 @@ export function App(){
     prepared.current=signature;skip(1,true)
   },[playing,position,duration,trackId,settings.crossfade,settings.live])
   const seek=(value:number)=>{
+    if(settings.live)return
     const next=Math.max(0,Math.min(duration||track.duration||0,value))
     if(engine.media?.src)engine.media.currentTime=next
     if(listening.current)listening.current.last=next
@@ -579,7 +583,7 @@ export function App(){
   ]
   const artwork=[
     ...(settings.live?[...stationArtwork,...trackArtwork]:[...trackArtwork,...stationArtwork]),
-    '/media/cover.webp',
+    '/radio-logo.png',
   ].filter((source):source is string=>Boolean(source))
   const mode=page==='Radio'?settings.mode:'standard'
   const progressDuration=trackId?(duration||track.duration||0):0
@@ -591,9 +595,8 @@ export function App(){
   const night=hour<6||hour>=20
   const phase=night?'Night':hour<8?'Sunrise':hour>=17?'Golden hour':'Daytime'
   const showOverlay=page!=='Radio'
-  const showPlaybackTip=!showOverlay&&!tipDismissed&&!hidden
   
-  return <div className={`app ${showPlaybackTip?'has-playback-tip':''} mode-${mode} ${phoneFocus?'phone-focus':''} ${hidden?'sleeping':''} ${reduced?'reduce-motion':''}`}>
+  return <div className={`app mode-${mode} ${phoneFocus?'phone-focus':''} ${hidden?'sleeping':''} ${reduced?'reduce-motion':''}`}>
     <Cinema scene={currentScene.id} video={getVideo(currentScene.id)} settings={renderSettings} onError={setNotice}/>
     <div className="vignette"/>
     <header className="topbar">
@@ -613,14 +616,6 @@ export function App(){
         <div className="scene-strip" ref={sceneStrip}>{albumScenes.slice(galleryPage*24,galleryPage*24+24).map(s=><button className={'scene '+(s.index===scene?'active':'')} key={s.id} aria-pressed={s.index===scene} onClick={()=>setScene(s.index)}><img loading="lazy" src={poster(s.id,360)} alt="" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',zIndex:0}}/><span style={{position:'relative',zIndex:1}}>{s.name}</span></button>)}</div>
         <button className="icon" aria-label="Previous gallery page" disabled={galleryPage===0} onClick={()=>{setGalleryPage(p=>p-1);sceneStrip.current?.scrollTo({left:0})}}><ChevronLeft size={16}/></button><button className="icon" aria-label="Next gallery page" disabled={(galleryPage+1)*24>=albumScenes.length} onClick={()=>{setGalleryPage(p=>p+1);sceneStrip.current?.scrollTo({left:0})}}><ChevronRight size={16}/></button></div>}
       </section>}
-    {showPlaybackTip&&<aside className="playback-tip glass" aria-label="Playback tip">
-      <p>For background playback on supported media, try Brave.</p>
-      <a href="/listening.html">Learn how</a>
-      <button className="icon" type="button" aria-label="Dismiss playback tip" onClick={()=>{
-        setTipDismissed(true)
-        try{sessionStorage.setItem(playbackTipKey,'yes')}catch{/* Keep the dismissal for this visit. */}
-      }}>×</button>
-    </aside>}
     <aside className={'stations glass '+(collapsed?'collapsed':'')} aria-label="Radio station selector">
       <div className="station-caption"><span>RADIO STATIONS</span><button className="icon" aria-expanded={!collapsed} aria-label={collapsed?'Expand station selector':'Collapse station selector'} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<ChevronRight size={15}/>:<ChevronLeft size={15}/>}</button></div>
       <div className="station-list" ref={stationList}>{radioDial.map(s=><button key={s.id} className={'station '+(s.id===station?'active':'')} aria-pressed={s.id===station} aria-label={`Tune ${s.name}`} title={s.name} onClick={()=>tune(s.id)} style={{'--station-color':s.color} as CSSProperties}>
@@ -635,7 +630,20 @@ export function App(){
       <div className="vice-condition"><Clock size={19}/><div><b>{worldTime}</b><small>{phase}</small></div></div>
       <div className="vice-condition">{night?<Moon size={21}/>:<CloudSun size={21}/>}<div><b>{night?24:28}°C</b><small>{night?'Clear':'Partly cloudy'} · Sim.</small></div></div>
     </aside>
-    {!showOverlay&&<div className="vice-dashboard"><section className="vice-now" aria-label="Now playing"><div className="vice-cover"><PlayerArtwork sources={artwork}/></div><div className="vice-now-copy"><small>NOW PLAYING</small><h1>{trackId?track.title:'Tune into Vice City'}</h1><p>{trackId?track.artist:'Your soundtrack to Leonida'}</p><b>{activeStation.name}</b><div className="vice-tags"><span>{activeStation.name}</span><span>Leonida Radio</span></div></div></section><div className="vice-previews">{[{name:"Cruise",icon:CarFront,description:"Cinematic driving view with minimal UI.",image:"/Neon%20Sunset%20Coastal%20Drive-1.png"},{name:"Immersive",icon:Monitor,description:"Fullscreen experience with no distractions.",image:"/Neon%20Vice%20City%20Drive-2.png"}].map(p=><article key={p.name} className={"vice-preview "+p.name.toLowerCase()} style={{backgroundImage:`linear-gradient(0deg,#160a22f5 8%,#160a2277 48%,transparent 85%),url(${p.image})`}}><div><p.icon size={26} aria-hidden="true" className="vice-preview-icon"/><h2>{p.name} Mode</h2><p>{p.description}</p><b>COMING SOON</b></div></article>)}</div><div className="vice-modes"><span className="current">Radio</span><span>Cruise <small>Coming Soon</small></span><span>Immersive <small>Coming Soon</small></span></div></div>}
+    {!showOverlay&&<div className="vice-dashboard">
+      <section className="vice-now" aria-label="Now playing">
+        <div className="vice-cover"><PlayerArtwork key={JSON.stringify(artwork)} sources={artwork}/></div>
+        <div className="vice-now-copy">
+          <b>{activeStation.name}</b>
+          <h1>{trackId?track.title:'Ready to tune'}</h1>
+          {trackId&&track.artist&&<p>{track.artist}</p>}
+        </div>
+      </section>
+      <div className="listening-modes" role="group" aria-label="Listening mode">
+        <button aria-pressed={settings.live} onClick={useLiveRadio}>Live Radio</button>
+        <button aria-pressed={!settings.live} onClick={useMusicPlayer}>Music Player</button>
+      </div>
+    </div>}
     <main className={page==='Settings'?'overlay settings-overlay':'overlay'}>{showOverlay&&<AnimatePresence mode="wait"><Panel key={page} title={page==='Tracks'?'Track Library':page} subtitle={{Tracks:'Stream catalogue tracks or play your local collection.',Stations:'Tune the dial or switch between live radio and manual playback.',Playlists:'Build a queue for your next drive.',Settings:'Dial in your sound and cinematic experience.'}[page]??''} close={()=>navTo('Radio')} reduced={reduced}>
       {page==='Tracks'&&<div className="toolbar filters" aria-label="Track source">
         <button className={trackSource==='streaming'?'selected':''} aria-pressed={trackSource==='streaming'} onClick={()=>{setPlaylist(undefined);setCatalogueStation('');setTrackSource('streaming')}}><Radio size={15}/> Stream GTA catalogue</button>
@@ -650,7 +658,7 @@ export function App(){
       }}/>}
       {page==='Tracks'&&trackSource==='worldwide'&&<YouTubeChart tracks={catalogueTracks} query={query} active={trackId} play={startStream}/>}
       {page==='Tracks'&&trackSource==='local'&&<Library tracks={trackList} query={query} play={selectTrack} assign={(id,value)=>{const t=trackList.find(t=>t.id===id);if(t)setStored(old=>[...old.filter(r=>r.id!==id),{...t,station:value}])}} importAudio={importAudio} importCatalogue={importCatalogue} favourites={favourites} toggle={heart} history={history} playlists={playlists} setPlaylists={setPlaylists} selectedPlaylist={playlist} setSelectedPlaylist={setPlaylist}/>}
-      {page==='Stations'&&<><div className="toolbar"><button className={'action '+(settings.live?'selected':'')} aria-pressed={settings.live} onClick={()=>{update({live:true});if(playing&&!settings.live)tune(station)}}><Radio/> Live radio</button><button className={'action '+(!settings.live?'selected':'')} aria-pressed={!settings.live} onClick={()=>update({live:false})}><Music2/> Music player</button></div><StationPanel active={station} choose={tune} count={id=>stationTracks(id).length} logo={id=>getImage('logo',id)}/></>}
+      {page==='Stations'&&<><div className="toolbar"><button className={'action '+(settings.live?'selected':'')} aria-pressed={settings.live} onClick={useLiveRadio}><Radio/> Live radio</button><button className={'action '+(!settings.live?'selected':'')} aria-pressed={!settings.live} onClick={useMusicPlayer}><Music2/> Music player</button></div><StationPanel active={station} choose={id=>{tune(id);if(available(id).length)setPage('Radio')}} count={id=>stationTracks(id).length} logo={id=>getImage('logo',id)}/></>}
       {page==='Playlists'&&<Playlists stations={cataloguePlaylists} openStation={id=>{setCatalogueStation(id);setQuery('');setTrackSource('streaming');setPage('Tracks')}} lists={playlists} setLists={setPlaylists} open={id=>{setPlaylist(id);setTrackSource('local');setPage('Tracks')}}/>}
       {page==='Settings'&&<Preferences s={settings} update={update} isYouTube={Boolean(trackId&&track.youtube)} adClips={adClips} importAdClips={importAdClips}
         removeAdClip={id=>setAdClips(previous=>previous.filter(clip=>clip.id!==id))} hasImportedVideo={assets.some(asset=>asset.kind==='video')}/>}
@@ -659,21 +667,20 @@ export function App(){
     <button className="restore action" onClick={()=>update({mode:'standard'})}>Show controls</button>
     <VideoPanel open={videoOpen} title={trackId&&track.youtube?track.title:undefined} close={()=>setVideoOpen(false)}/>
     <div className="dock">
-      <div className="dock-label"><span><i/> {trackId&&track.youtube?'YOUTUBE RADIO':'CINEMATIC DRIVE'}</span><button onClick={()=>navTo('Stations')}><Radio size={12}/> {settings.live?'LIVE RADIO':'MUSIC PLAYER'}</button><button className="stream-shortcut" onClick={()=>{navTo('Tracks');setCatalogueStation('');setTrackSource('streaming')}}><Music2 size={12}/> STREAM TRACKS</button></div>
-      <section className="player glass" aria-label="Music player">
+      <section className={'player glass'+(settings.live?' live-player':'')} aria-label="Playback controls">
         <PlayerArtwork key={JSON.stringify(artwork)} sources={artwork}/>
         <div className="song"><span>{track.externalAudio?'Experimental radio':isAd?'Commercial break':activeStation.name}</span><strong>{trackId?track.title:available(station).length?'Ready to tune':'Audio unavailable'}</strong><small>{trackId?(track.artist??'Unknown artist'):'Browse the station playlist'}{track.youtube?<> · <a href={track.youtubeUrl||`https://www.youtube.com/watch?v=${track.youtube}`} target="_blank" rel="noreferrer" aria-label="Open this track in YouTube">YouTube</a></>:track.preview&&<> · {track.links?.[0]?<a href={track.links[0]} target="_blank" rel="noreferrer">Apple Music preview</a>:'Apple Music preview'}</>}</small></div>
         <button className={'icon favourite '+(favourites.includes(track.id)?'accent':'')} disabled={isAd} aria-label="Favourite current track" aria-pressed={favourites.includes(track.id)} onClick={()=>heart(track.id)}><Heart size={21} fill={favourites.includes(track.id)?'currentColor':'none'}/></button>
         <div className="transport">
-          <button className={'icon optional '+(shuffle?'accent':'')} aria-label="Shuffle" aria-pressed={shuffle} title="Shuffle radios and playlists" onClick={()=>{shuffleQueue.current=undefined;setShuffle(!shuffle)}}><Shuffle size={17}/></button>
-          <button className="icon" aria-label="Previous track" onClick={()=>skip(-1)}><SkipBack size={21} fill="currentColor"/></button>
-          <button className="play" style={{background:'linear-gradient(145deg,#e943a4,#a52470)',color:'#fff',border:'2px solid #ffc3e9',boxShadow:'0 0 18px #ff239c66',WebkitTapHighlightColor:'transparent',transition:'none'}} aria-label={playing?'Pause':'Play'} onClick={e=>{e.currentTarget.blur();toggle()}}>{playing?<Pause fill="currentColor" size={25}/>:<Play fill="currentColor" size={24}/>}</button>
-          <button className="icon" aria-label="Next track" onClick={()=>skip(1)}><SkipForward size={21} fill="currentColor"/></button>
-          <button className={'icon optional '+(repeat?'accent':'')} aria-label="Repeat" aria-pressed={repeat} title="Repeat current track" onClick={()=>setRepeat(value=>!value)}><Repeat size={18}/></button>
+          {!settings.live&&<button className={'icon optional '+(shuffle?'accent':'')} aria-label="Shuffle" aria-pressed={shuffle} title="Shuffle playback queue" onClick={()=>{shuffleQueue.current=undefined;setShuffle(!shuffle)}}><Shuffle size={17}/></button>}
+          {!settings.live&&<button className="icon" aria-label="Previous track" onClick={()=>skip(-1)}><SkipBack size={21} fill="currentColor"/></button>}
+          <button className="play" aria-label={playing?'Pause':'Play'} onClick={e=>{e.currentTarget.blur();toggle()}}>{playing?<Pause fill="currentColor" size={25}/>:<Play fill="currentColor" size={24}/>}</button>
+          {!settings.live&&<button className="icon" aria-label="Next track" onClick={()=>skip(1)}><SkipForward size={21} fill="currentColor"/></button>}
+          {!settings.live&&<button className={'icon optional '+(repeat?'accent':'')} aria-label="Repeat" aria-pressed={repeat} title="Repeat current track" onClick={()=>setRepeat(value=>!value)}><Repeat size={18}/></button>}
         </div>
         <div className="volume"><button className="icon" aria-label={settings.muted?'Unmute':'Mute'} onClick={()=>update({muted:!settings.muted})}>{settings.muted||settings.volume===0?<VolumeX size={21}/>:<Volume2 size={21}/>}</button><input style={{'--fill':(settings.muted?0:settings.volume*100)+'%'} as CSSProperties} aria-label="Volume" type="range" min="0" max="1" step=".01" value={settings.muted?0:settings.volume} onChange={e=>update({volume:Number(e.target.value),muted:false})}/></div>
-        <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen} disabled={Boolean(track.youtube&&blockedVideos.current.has(track.youtube))} onClick={()=>setVideoOpen(!videoOpen)}>Video {videoOpen?'▾':'▴'}</button>{isAd&&<button className="video-toggle" onClick={()=>finishAd(true)}>Skip ad</button>}<button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
-        <div className="progress"><small>{timeText(position)}</small><input aria-label="Track progress" type="range" min="0" max={progressDuration||1} step=".1" value={Math.min(position,progressDuration)} style={{'--fill':(progressDuration?position/progressDuration*100:0)+'%'} as CSSProperties} onChange={e=>seek(Number(e.target.value))}/><small>{timeText(progressDuration)}</small></div>
+        <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen} disabled={Boolean(track.youtube&&blockedVideos.current.has(track.youtube))} onClick={()=>setVideoOpen(!videoOpen)}>Video {videoOpen?'▾':'▴'}</button>{isAd&&!settings.live&&<button className="video-toggle" onClick={()=>finishAd(true)}>Skip ad</button>}<button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
+        <div className="progress"><small>{timeText(position)}</small><input aria-label="Track progress" disabled={settings.live} type="range" min="0" max={progressDuration||1} step=".1" value={Math.min(position,progressDuration)} style={{'--fill':(progressDuration?position/progressDuration*100:0)+'%'} as CSSProperties} onChange={e=>seek(Number(e.target.value))}/><small>{timeText(progressDuration)}</small></div>
       </section>
       
       <footer className="site-policies" style={{flexWrap:"wrap",rowGap:4}} aria-label="Site links">

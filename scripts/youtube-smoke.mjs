@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import {chromium} from 'playwright'
-const browser=await chromium.launch({headless:true,channel:'msedge'})
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:'msedge'})})
 const page=await browser.newPage({viewport:{width:1440,height:900}})
 await page.addInitScript(()=>{Math.random=()=>0})
 const errors=[];page.on('pageerror',e=>errors.push(e.message))
@@ -11,9 +11,9 @@ loadVideoById(value){window.calls.push(['load',value]);this.time=value.startSeco
 pauseVideo(){window.calls.push(['pause'])}setVolume(v){window.calls.push(['volume',v])}mute(){window.calls.push(['mute'])}unMute(){window.calls.push(['unmute'])}getCurrentTime(){return this.time||0}getDuration(){return 200}seekTo(v){this.time=v;window.calls.push(['seek',v])}destroy(){}
 }};window.onYouTubeIframeAPIReady();`}))
 try{
-await page.goto('http://localhost:3000')
+await page.goto('http://localhost:3000',{waitUntil:'domcontentloaded'})
 const video=page.getByRole('button',{name:/^Video/})
-await video.waitFor();assert.equal(await page.getByRole('button',{name:'Shuffle',exact:true}).getAttribute('aria-pressed'),'true');assert.equal(await video.getAttribute('aria-expanded'),'false')
+await video.waitFor();assert.equal(await page.getByRole('button',{name:'Shuffle',exact:true}).count(),0);assert.equal(await video.getAttribute('aria-expanded'),'false')
 await page.getByRole('button',{name:'Tracks',exact:true}).click()
 const filter=page.getByRole('combobox',{name:'Streaming station'})
 await filter.selectOption('')
@@ -38,6 +38,8 @@ await cards.filter({hasText:'GTA VI: The Album'}).click()
 await page.waitForFunction(()=>document.querySelector('.song span')?.textContent==='GTA VI: The Album')
 await page.locator('.station').filter({hasText:'Cocoteo FM'}).click()
 await page.waitForFunction(()=>window.calls?.some(c=>c[0]==='load'&&c[1].videoId==="Mtqk59Y9Hv0"))
+await page.getByRole('button',{name:'Music Player',exact:true}).click()
+assert.equal(await page.getByRole('button',{name:'Shuffle',exact:true}).getAttribute('aria-pressed'),'true')
 await page.getByRole('button',{name:'Next track',exact:true}).click()
 await page.waitForFunction(()=>window.calls.filter(c=>c[0]==='load').at(-1)?.[1].videoId==="Yh-A7584PzE")
 await video.click();assert.equal(await video.getAttribute('aria-expanded'),'true')
@@ -53,7 +55,7 @@ await page.waitForFunction(()=>window.calls.some(c=>c[0]==='seek'&&c[1]===30))
 await page.getByRole('slider',{name:'Volume',exact:true}).fill('0.4')
 await page.waitForFunction(()=>window.calls.some(c=>c[0]==='volume'&&c[1]===40))
 await page.evaluate(()=>window.mockPlayer.options.events.onStateChange({data:0}))
-await page.waitForFunction(()=>window.calls.filter(c=>c[0]==='load').at(-1)?.[1].videoId==="Mtqk59Y9Hv0")
+await page.waitForFunction(()=>!["Mtqk59Y9Hv0","Yh-A7584PzE"].includes(window.calls.filter(c=>c[0]==='load').at(-1)?.[1].videoId))
 await page.getByRole('button',{name:'Radio',exact:true}).click()
 await fs.mkdir('test-results',{recursive:true})
 await page.locator('.player').screenshot({path:'test-results/playbar-desktop.png'})
@@ -67,13 +69,13 @@ for(const random of [0,0.999]){
   const startup=await browser.newPage()
   await startup.addInitScript(value=>{Math.random=()=>value},random)
   await startup.route('https://www.youtube.com/iframe_api',route=>route.fulfill({contentType:'text/javascript',body:''}))
-  await startup.goto('http://localhost:3000')
+  await startup.goto('http://localhost:3000',{waitUntil:'domcontentloaded'})
   const expected=stationDefinitions[Math.floor(random*stationDefinitions.length)]
   const songs=catalogue.filter(track=>track.stations.includes(expected.id))
-  await startup.locator('.song strong').filter({hasText:songs[Math.floor(random*songs.length)].title}).waitFor()
+  await startup.locator('.song strong').filter({hasText:songs.find(track=>track.youtube||track.preview).title}).waitFor()
   assert.equal(await startup.locator('.station[aria-pressed="true"]').getAttribute('title'),expected.name)
   await startup.close()
 }
-console.log('Passed: random startup station and song, station order, next, pause/resume, seek, volume, auto advance, Video toggle, mobile bounds; mocked YouTube API.')
+console.log('Passed: random startup station and its broadcast track, station order, next, pause/resume, seek, volume, auto advance, Video toggle, mobile bounds; mocked YouTube API.')
 }catch(error){console.log(await page.evaluate(()=>({calls:window.calls,progress:document.querySelector('[aria-label="Track progress"]')?.outerHTML,notice:document.querySelector('.toast')?.textContent})));throw error}finally{await browser.close()}
 

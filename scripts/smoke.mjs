@@ -72,6 +72,7 @@ try{
   await page.locator('.station').filter({hasText:'Cocoteo FM'}).click()
   await page.waitForFunction(title=>document.querySelector('.song strong')?.textContent===title,firstTrack)
   await page.waitForFunction(()=>Number(document.querySelector('[aria-label="Track progress"]').value)>0)
+  await button('Music Player').click()
   await button('Next track').click()
   await page.waitForFunction(title=>document.querySelector('.song strong')?.textContent===title,nextTrack)
   await button('Playlists').click()

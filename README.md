@@ -24,7 +24,6 @@ The radio interface includes a now-playing display, station artwork, animated sp
 - **Desktop and mobile:** responsive controls and a scenic-first phone gallery.
 - **Cinematic gallery:** 2,317 externally linked images across 14 shuffled Viced albums.
 - **Environment:** Miami-local clock, approximate day/night phase, and simulated temperature and weather.
-- **Cruise and immersive previews:** the home screen previews these experiences under Coming Soon.
 
 
 ## 🌴 Welcome to Leonida
@@ -45,10 +44,12 @@ Tune into your favourite station, cruise through cinematic scenes and discover t
 
 | Live Radio | Music Player |
 | --- | --- |
-| Station-based queues and automatic progression | Play individual tracks and custom queues |
+| Continuous station playback within the session | Play individual tracks and custom queues |
 | Weighted commercial breaks | Shuffle and repeat |
 | DJ recordings and jingles | Favourites and listening history |
-| Station-specific repeat protection | Local audio imports and playlists |
+| Automatic rotation without seeking or skipping | Local audio imports and playlists |
+
+Live Radio tracks each station against the session clock, including while you listen to another station. It estimates track lengths until they are available from playback.
 
 - **Cinematic experience:** independent scene rotation, neon themes, and display settings.
 - **Streaming:** YouTube music and commercial chapters, plus optional external radio recordings.
@@ -98,7 +99,7 @@ The live radio scheduler is inspired by community research into GTA VI radio beh
 | Commercial rotation | Shuffled pool, avoiding repeats until exhausted |
 | DJ / jingles / ads | Optional shared external recording pool, enabled by default for new preferences |
 | Ident eligibility | Approximately five-minute threshold |
-| Song repetition | Station-specific recent-track protection |
+| Song repetition | Station catalogue rotates in order |
 | Game clock / weather | Simulated display values independent of radio scheduling |
 
 The shared experimental clip pool and timing rules approximate community observations. Individual recording URLs and long-running playback still require validation. Some stations are excluded from commercial scheduling.
