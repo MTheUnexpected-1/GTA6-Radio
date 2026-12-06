@@ -1,7 +1,9 @@
+import { AccountControl } from './Account'
+import { supabase, result, type AccountSession } from './auth'
 import { cleanPreferences } from './preferences'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import { UserRound, CarFront, Monitor, Clock, CloudSun, Moon, ChevronDown, ChevronLeft, ChevronRight, Disc3, Expand, Heart, ListMusic, MapPin, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { CarFront, Monitor, Clock, CloudSun, Moon, ChevronDown, ChevronLeft, ChevronRight, Disc3, Expand, Heart, ListMusic, MapPin, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { defaults,defaultStation,demos,idents,galleryAlbums,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,compilationAds,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
 import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './storage'
 import { AudioEngine,playable } from './audio'
@@ -38,43 +40,16 @@ function playbackTipDismissed(){
 }
 
 
-const authBase='https://ftyqcwukgtbiqieqvbxr.supabase.co/auth/v1'
-const authKey='sb_publishable_SU_VrOhkmqikee_5sNPZxQ_G_JF4P54'
-type RadioSession={access_token:string;refresh_token:string;expires_at?:number;expires_in?:number;user?:{email?:string;user_metadata?:{full_name?:string;name?:string;avatar_url?:string}}}
-const sessionKey='gta-radio-auth-v1'
-async function authRequest(path:string,body?:object,token?:string,method?:string){
- const response=await fetch(authBase+path,{method:method??(body?'POST':'GET'),headers:{apikey:authKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})})
- if(!response.ok){const e=await response.json().catch(()=>({}));throw new Error(e.msg||e.message||e.error_description||'Authentication request failed ('+response.status+').')}
- return response.status===204?null:response.json()
-}
-function AccountControl(){
- const [session,setSession]=useState<RadioSession|null>(null)
- const [open,setOpen]=useState(false)
- const [error,setError]=useState('')
- const [busy,setBusy]=useState(true)
- const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[displayName,setDisplayName]=useState('')
- const [recovery,setRecovery]=useState(false)
- const run=async(fn:()=>Promise<void>)=>{setError('');setMessage('');setBusy(true);try{await fn()}catch(e){setError(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}}
- const emailAction=(kind:string)=>void run(async()=>{if(kind==='reset'){await authRequest('/recover?redirect_to='+encodeURIComponent(location.origin+'/'),{email});setMessage('If the account exists, a reset email has been requested.');return}const result=await authRequest(kind==='signup'?'/signup?redirect_to='+encodeURIComponent(location.origin+'/'):'/token?grant_type=password',{email,password});if(kind==='signup'){setMessage('Check your email to confirm your account before signing in.')}else persist(result)})
- const changePassword=()=>void run(async()=>{if(!session)return;const user=await authRequest('/user',{password},session.access_token,'PUT');persist({...session,user});setRecovery(false);setPassword('');setMessage('Password updated.')})
- const changeName=()=>void run(async()=>{if(!session)return;const user=await authRequest('/user',{data:{full_name:displayName}},session.access_token,'PUT');persist({...session,user});setMessage('Profile updated.')})
- const persist=(s:RadioSession|null)=>{if(s){s.expires_at=s.expires_at??Math.floor(Date.now()/1000)+(s.expires_in??3600);localStorage.setItem(sessionKey,JSON.stringify(s))}else localStorage.removeItem(sessionKey);setSession(s)}
- useEffect(()=>{let active=true;const init=async()=>{try{
- const url=new URL(location.href),code=url.searchParams.get('code'),verifier=sessionStorage.getItem('radio-pkce')
- const hash=new URLSearchParams(url.hash.slice(1));if(hash.get('access_token')&&hash.get('refresh_token')){const token=hash.get('access_token')!;const user=await authRequest('/user',undefined,token);if(active){persist({access_token:token,refresh_token:hash.get('refresh_token')!,expires_in:Number(hash.get('expires_in')||3600),user});setRecovery(hash.get('type')==='recovery');setOpen(true)}history.replaceState(null,'',url.pathname+url.search)}
- else if(code&&verifier){sessionStorage.removeItem('radio-pkce');url.searchParams.delete('code');history.replaceState(null,'',url.pathname+url.search+url.hash);const s=await authRequest('/token?grant_type=pkce',{auth_code:code,code_verifier:verifier});if(active)persist(s)}
- else {const raw=localStorage.getItem(sessionKey);if(raw){let s:RadioSession=JSON.parse(raw);if((s.expires_at??0)<Date.now()/1000+60)s=await authRequest('/token?grant_type=refresh_token',{refresh_token:s.refresh_token});else s.user=await authRequest('/user',undefined,s.access_token);if(active)persist(s)}}
- if(url.searchParams.has('error'))throw new Error('Sign-in was cancelled or unsuccessful.')
- }catch(e){if(active){persist(null);setError(e instanceof Error?e.message:'Sign-in failed');setOpen(true)}}finally{if(active)setBusy(false)}};void init();return()=>{active=false}},[])
- useEffect(()=>{if(!session)return;const timer=window.setTimeout(()=>{void authRequest('/token?grant_type=refresh_token',{refresh_token:session.refresh_token}).then(persist).catch(()=>{persist(null);setError('Session expired. Please sign in again.')})},Math.max(1000,((session.expires_at??0)-Date.now()/1000-60)*1000));return()=>clearTimeout(timer)},[session])
- const login=async(provider:string)=>{try{setError('');const bytes=crypto.getRandomValues(new Uint8Array(48));const verifier=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));const challenge=btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');sessionStorage.setItem('radio-pkce',verifier);location.assign(authBase+'/authorize?'+new URLSearchParams({provider,redirect_to:'https://radio.gtaviservice.com/',code_challenge:challenge,code_challenge_method:'s256'}))}catch{setError('Unable to start sign-in.')}}
- const logout=async()=>{try{if(session)await authRequest('/logout?scope=local',{},session.access_token)}catch{setError('Server sign-out failed. Local session cleared.')}finally{persist(null)}}
- const name=session?.user?.user_metadata?.full_name||session?.user?.user_metadata?.name||session?.user?.email||'Account'
- return <><button className="icon top-tool" title={session?name:'Sign in'} aria-label={session?'Account':'Sign in'} onClick={()=>setOpen(true)} style={{flexShrink:0}}><UserRound size={18}/></button>{open&&<div role="dialog" aria-modal="true" aria-label="Radio account" onClick={()=>setOpen(false)} style={{position:'fixed',inset:0,zIndex:9999,display:'grid',placeItems:'center',background:'rgba(8,4,18,.78)',padding:16}}><section onClick={e=>e.stopPropagation()} style={{width:'min(100%,480px)',maxHeight:'85dvh',overflowY:'auto',boxSizing:'border-box',background:'#191126',color:'#fff',border:'1px solid #a84c93',borderRadius:20,padding:24,display:'grid',gap:12,boxShadow:'0 20px 80px #0009'}}><button aria-label="Close account" onClick={()=>setOpen(false)} style={{justifySelf:'end',background:'transparent',color:'white',border:0,fontSize:22}}>×</button><h2 style={{margin:0}}>{session?'Your account':'Welcome to GTA VI Radio'}</h2>{busy?<p>Checking session…</p>:session?<><p style={{overflowWrap:'anywhere'}}>{name}</p><p>{session.user?.email}</p>{session.user?.user_metadata?.avatar_url&&<img alt="Profile avatar" src={session.user.user_metadata.avatar_url} width={64} height={64}/>}<label>Display name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} /></label><button onClick={changeName}>Save profile</button><label>{recovery?'Choose a new password':'New password'}<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={password.length<8} onClick={changePassword}>Update password</button><button onClick={()=>void logout()}>Sign out</button></>:<><p>Sign in or create your account.</p><label>Email<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={!email||!password} onClick={()=>emailAction('login')}>Sign in with email</button><button disabled={!email||password.length<8} onClick={()=>emailAction('signup')}>Create account</button><button disabled={!email} onClick={()=>emailAction('reset')}>Forgot password?</button>{['google','discord','github'].map(p=><button key={p} onClick={()=>void login(p)} style={{padding:13,border:'1px solid #79536f',borderRadius:10,background:'#302039',color:'white',fontWeight:600}}>Continue with {p==='github'?'GitHub':p[0].toUpperCase()+p.slice(1)}</button>)}<button onClick={()=>setOpen(false)} style={{background:'transparent',color:'#e5b7d9',padding:10}}>Continue as guest</button></>}{message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}</section></div>}</>
-}
-
 export function App(){
   const [notice,setNotice]=useState('')
+  const [account,setAccount]=useState<AccountSession|null>(null)
+  const [listeningConsent,setListeningConsent]=usePersist<Record<string,boolean>>('share-worldwide-listening',{},setNotice)
+  const shareListening=account ? listeningConsent[account.user.id]===true : false
+  const setShareListening=(enabled:boolean)=>{
+    if(account)setListeningConsent(previous=>({...previous,[account.user.id]:enabled}))
+  }
+  const [worldwide,setWorldwide]=useState<Record<string,number>>({})
+  const [chartState,setChartState]=useState<'loading'|'ready'|'error'>('loading')
   const [tipDismissed,setTipDismissed]=useState(playbackTipDismissed)
   const [saved,save]=usePersist<Partial<Settings>>('preferences',{},setNotice,(stored,current)=>({...cleanPreferences(stored),...current}))
   const settings=useMemo(()=>({...defaults,...saved}),[saved])
@@ -88,6 +63,24 @@ export function App(){
   const [playCounts,setPlayCounts]=usePersist<Record<string,number>>('play-counts',{},setNotice)
   const listening=useRef<{id:string;last:number;elapsed:number}|undefined>(undefined)
   const [playlists,setPlaylists]=usePersist<Playlist[]>('playlists',[],setNotice)
+  async function syncLibrary(session:AccountSession,action:'save'|'restore'){
+    if(action==='save'){
+      result(await supabase.rpc('radio_merge_library',{incoming_favourites:favourites,incoming_playlists:playlists}))
+      return 'Favourites and playlists uploaded.'
+    }
+    const cloud=result(await supabase.from('radio_account_data').select('favourites, playlists').eq('user_id',session.user.id).maybeSingle())
+    if(!cloud)return 'There is no saved cloud library yet.'
+    setFavourites(previous=>Array.from(new Set([...previous,...cloud.favourites])))
+    setPlaylists(previous=>{
+      const merged=new Map<string,Playlist>(previous.map(item=>[item.id,item]))
+      for(const item of cloud.playlists as Playlist[]){
+        const local=merged.get(item.id)
+        merged.set(item.id,local?{...local,tracks:Array.from(new Set([...local.tracks,...item.tracks]))}:item)
+      }
+      return Array.from(merged.values())
+    })
+    return 'Cloud favourites and playlists merged into this device.'
+  }
   const [station,setStation]=useState(()=>stations[Math.floor(Math.random()*stations.length)]?.id??defaultStation)
   const scenicAlbums=['locations','screenshots','scenes']
   const [mobileGallery,setMobileGallery]=useState(()=>matchMedia('(max-width:760px)').matches)
@@ -98,7 +91,19 @@ export function App(){
   const [galleryPage,setGalleryPage]=useState(0)
   const albumScenes=useMemo(()=>scenes.map((s,i)=>({ ...s,index:i })).filter(s=>galleryAlbum==='all'?(!mobileGallery||['locations','screenshots','scenes'].includes(s.album)):s.album===galleryAlbum),[galleryAlbum,mobileGallery])
   const [page,setPage]=useState('Radio')
-  const [trackSource,setTrackSource]=useState<'local'|'streaming'|'most-played'>('streaming')
+  const [trackSource,setTrackSource]=useState<'local'|'streaming'|'most-played'|'worldwide'>('streaming')
+  useEffect(()=>{
+    if(trackSource!=='worldwide')return
+    let active=true
+    setChartState('loading')
+    void supabase.rpc('radio_worldwide_chart').then(({data,error})=>{
+      if(!active)return
+      if(error){setChartState('error');return}
+      setWorldwide(Object.fromEntries((data as {track_id:string;listener_days:number}[]).map(row=>[row.track_id,row.listener_days])))
+      setChartState('ready')
+    })
+    return ()=>{active=false}
+  },[trackSource])
   const [registry,setRegistry]=useState<StreamTrack[]>([])
   const [catalogueStation,setCatalogueStation]=useState('')
   const [query,setQuery]=useState('')
@@ -231,10 +236,15 @@ export function App(){
       if(session.elapsed>=3){
         setPlayCounts(previous=>({...previous,[session.id]:(previous[session.id]??0)+1}))
         listening.current=undefined
+        if(account&&shareListening&&session.id.startsWith('stream:')){
+          void supabase.rpc('radio_record_listen',{heard_track:session.id}).then(({error})=>{
+            if(error)setNotice('This play could not be added to the worldwide chart.')
+          })
+        }
       }
     },220)
     return ()=>clearInterval(timer)
-  },[engine])
+  },[engine,account,shareListening])
   useEffect(()=>engine.update(settings),[settings,engine])
   useEffect(()=>{
     for(const container of [stationList.current,sceneStrip.current]){
@@ -555,7 +565,7 @@ export function App(){
       <div className="top-controls">
         <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} aria-current={page===name?'page':undefined} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}<button className={galleryOpen?"active":""} aria-expanded={galleryOpen} onClick={()=>{setPage("Radio");setGalleryOpen(v=>!v)}}><ListMusic size={16}/><span>Gallery</span></button></nav>
         <label className="search"><Search size={15}/><input ref={search} aria-label="Search songs, artists or stations" placeholder="Search songs, artists or stations…" value={query} onChange={e=>{setQuery(e.target.value);setPage('Tracks');setPlaylist(undefined)}} onKeyDown={e=>{if(e.key==='Enter')setPage('Tracks')}}/><kbd>/</kbd></label>
-        <AccountControl/><button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
+        <AccountControl onSession={setAccount} onSync={syncLibrary} shareListening={shareListening} setShareListening={setShareListening}/><button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
       </div>
     </header>
     {galleryOpen&&<section className="scenes gallery-popover glass" aria-label="Cinematic scene selector" style={{flexDirection:'column',gap:6,height:'auto',minHeight:0}}>
@@ -593,12 +603,16 @@ export function App(){
         <button className={trackSource==='streaming'?'selected':''} aria-pressed={trackSource==='streaming'} onClick={()=>{setPlaylist(undefined);setCatalogueStation('');setTrackSource('streaming')}}><Radio size={15}/> Stream GTA catalogue</button>
         <button className={trackSource==='local'?'selected':''} aria-pressed={trackSource==='local'} onClick={()=>setTrackSource('local')}><Music2 size={15}/> Local library</button>
         <button className={trackSource==='most-played'?'selected':''} aria-pressed={trackSource==='most-played'} onClick={()=>setTrackSource('most-played')}>Most played</button>
+        <button className={trackSource==='worldwide'?'selected':''} aria-pressed={trackSource==='worldwide'} onClick={()=>setTrackSource('worldwide')}>Worldwide</button>
       </div>}
       {page==='Tracks'&&trackSource==='streaming'&&<Streaming tracks={catalogueTracks} query={query} active={trackId} station={catalogueStation} setStation={setCatalogueStation} shuffle={shuffle} play={startStream}/>}
       {page==='Tracks'&&trackSource==='most-played'&&<MostPlayed tracks={allTracks} counts={playCounts} query={query} active={trackId} play={(selection,list)=>{
         if(selection.id.startsWith('stream:'))startStream(selection,list)
         else {selectTrack(selection.id,list.map(t=>t.id));setPage('Radio')}
       }}/>}
+      {page==='Tracks'&&trackSource==='worldwide'&&(chartState==='ready'
+        ? <MostPlayed tracks={catalogueTracks} counts={worldwide} query={query} active={trackId} play={startStream} worldwide/>
+        : <p role="status">{chartState==='loading'?'Loading worldwide statistics…':'Worldwide statistics are currently unavailable.'}</p>)}
       {page==='Tracks'&&trackSource==='local'&&<Library tracks={trackList} query={query} play={selectTrack} assign={(id,value)=>{const t=trackList.find(t=>t.id===id);if(t)setStored(old=>[...old.filter(r=>r.id!==id),{...t,station:value}])}} importAudio={importAudio} importCatalogue={importCatalogue} favourites={favourites} toggle={heart} history={history} playlists={playlists} setPlaylists={setPlaylists} selectedPlaylist={playlist} setSelectedPlaylist={setPlaylist}/>}
       {page==='Stations'&&<><div className="toolbar"><button className={'action '+(settings.live?'selected':'')} aria-pressed={settings.live} onClick={()=>{update({live:true});if(playing&&!settings.live)tune(station)}}><Radio/> Live radio</button><button className={'action '+(!settings.live?'selected':'')} aria-pressed={!settings.live} onClick={()=>update({live:false})}><Music2/> Music player</button></div><StationPanel active={station} choose={tune} count={id=>stationTracks(id).length} logo={id=>getImage('logo',id)}/></>}
       {page==='Playlists'&&<Playlists stations={cataloguePlaylists} openStation={id=>{setCatalogueStation(id);setQuery('');setTrackSource('streaming');setPage('Tracks')}} lists={playlists} setLists={setPlaylists} open={id=>{setPlaylist(id);setTrackSource('local');setPage('Tracks')}}/>}

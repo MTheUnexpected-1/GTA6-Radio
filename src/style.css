@@ -667,3 +667,38 @@ nav button[aria-current="page"],
 
 /* Account and fullscreen occupy separate desktop grid columns. */
 @media(min-width:761px){.topbar .top-controls{grid-template-columns:minmax(0,1fr) minmax(100px,20%) 38px 38px!important;gap:10px!important}.topbar .top-controls>.top-tool{grid-row:1;min-width:0}.topbar .top-controls nav{grid-row:1}.topbar .top-controls .search{grid-row:1}}
+
+.account-dialog::backdrop { background: rgba(8, 4, 18, .78); }
+.account-dialog {
+  margin: auto;
+  gap: 12px;
+  width: min(calc(100% - 32px), 480px);
+  max-height: 85dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 24px;
+  color: white;
+  background: #191126;
+  border: 1px solid #a84c93;
+  border-radius: 20px;
+  box-shadow: 0 20px 80px #0009;
+}
+.account-dialog[open] { display: grid; }
+.account-dialog h2, .account-dialog p { margin: 0; overflow-wrap: anywhere; }
+.account-dialog fieldset, .account-dialog form, .account-dialog label { display: grid; gap: 8px; min-width: 0; }
+.account-dialog fieldset { border: 0; margin: 0; padding: 0; }
+.account-dialog button, .account-dialog input, .account-dialog select {
+  padding: 10px 12px;
+  border: 1px solid #79536f;
+  border-radius: 10px;
+  background: #302039;
+  color: white;
+}
+.account-dialog button:disabled { opacity: .5; }
+.account-dialog .account-close { justify-self: end; background: transparent; border: 0; font-size: 22px; }
+.account-dialog [role="alert"] { color: #ffd0e7; }
+.account-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.account-secret { overflow-wrap: anywhere; }
+.top-tool[aria-label="Account"], .top-tool[aria-label="Sign in"] { flex-shrink: 0; }
+
+.account-dialog .account-opt-in { display: flex; align-items: center; }
