@@ -261,7 +261,7 @@ export const compilationAds:Track[]=adChapters.map(([start,title],index)=>{
     youtube:adVideo,youtubeUrl:`https://www.youtube.com/watch?v=${adVideo}&t=${start}s`,youtubeClip:{start,end}}
 })
 
-export const defaults = {theme:'pink',neon:75,quality:'high',videoQuality:'1080p',brightness:100,saturation:105,blur:0,speed:1,rotation:45,rotate:true,crossfade:0.6,volume:.72,muted:false,low:0,mid:0,high:0,ambient:0,engine:0,rain:0,style:'waveform',intensity:80,reduced:false,grain:false,beat:true,static:false,radioAds:true,experimentalRadio:false,dj:false,immersiveInfo:true,saver:30,shortcuts:true,mode:'standard',live:true}
+export const defaults = {theme:'pink',neon:75,quality:'high',videoQuality:'1080p',brightness:100,saturation:105,blur:0,speed:1,rotation:45,rotate:true,crossfade:0.6,volume:.72,muted:false,low:0,mid:0,high:0,ambient:0,engine:0,rain:0,style:'waveform',intensity:80,reduced:false,grain:false,beat:true,static:false,radioAds:true,experimentalRadio:true,dj:false,immersiveInfo:true,saver:30,shortcuts:true,mode:'standard',live:true}
 export type Settings = typeof defaults
 const rockstarMedia='https://www.rockstargames.com/VI/_next/static/media/'
 const sceneShots: Record<string,string> = {
