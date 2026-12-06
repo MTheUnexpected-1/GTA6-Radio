@@ -55,6 +55,8 @@ export function App(){
   const [station,setStation]=useState(()=>stations[Math.floor(Math.random()*stations.length)]?.id??defaultStation)
   const [scene,setScene]=useState(0)
   const [galleryAlbum,setGalleryAlbum]=useState('all')
+  const [galleryOpen,setGalleryOpen]=useState(false)
+  const [galleryPage,setGalleryPage]=useState(0)
   const albumScenes=useMemo(()=>scenes.map((s,i)=>({ ...s,index:i })).filter(s=>galleryAlbum==='all'||s.album===galleryAlbum),[galleryAlbum])
   const [page,setPage]=useState('Radio')
   const [trackSource,setTrackSource]=useState<'local'|'streaming'|'most-played'>('streaming')
@@ -499,7 +501,7 @@ export function App(){
     <div className="vignette"/>
     <header className="topbar">
       <button className="brand" aria-label="GTA VI Radio home" onClick={()=>navTo('Radio')}>
-        <img className="brand-logo" src="/GTA%20VI%20Radio%20Logo.jpeg" alt=""/>
+        <img style={{width:"clamp(86px,9vw,140px)",height:"auto",maxHeight:"none",clipPath:"none",transform:"none",mixBlendMode:"normal",objectFit:"contain"}} className="brand-logo" src="/GTA%20VI%20Radio%20Logo.jpeg" alt=""/>
       </button>
       <div className="top-controls">
         <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} aria-current={page===name?'page':undefined} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}</nav>
@@ -565,11 +567,12 @@ export function App(){
         <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen} onClick={()=>setVideoOpen(!videoOpen)}>Video {videoOpen?'▾':'▴'}</button>{isAd&&<button className="video-toggle" onClick={()=>finishAd(true)}>Skip ad</button>}<button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
         <div className="progress"><small>{timeText(position)}</small><input aria-label="Track progress" type="range" min="0" max={progressDuration||1} step=".1" value={Math.min(position,progressDuration)} style={{'--fill':(progressDuration?position/progressDuration*100:0)+'%'} as CSSProperties} onChange={e=>seek(Number(e.target.value))}/><small>{timeText(progressDuration)}</small></div>
       </section>
-      <section className="scenes" aria-label="Cinematic scene selector">
-        <select aria-label="Gallery album" value={galleryAlbum} onChange={e=>{const id=e.target.value;setGalleryAlbum(id);setScene(scenes.findIndex(s=>id==='all'||s.album===id))}} style={{maxWidth:150,background:'#211329',color:'white',borderRadius:8}}><option value="all">All albums</option>{galleryAlbums.map(a=><option key={a.id} value={a.id}>{a.name} ({a.images.length})</option>)}</select>
-        <div className="scene-strip" ref={sceneStrip}>{albumScenes.slice(Math.max(0,albumScenes.findIndex(s=>s.index===scene)-3),Math.max(0,albumScenes.findIndex(s=>s.index===scene)-3)+24).map(s=><button className={'scene '+(s.index===scene?'active':'')} key={s.id} aria-pressed={s.index===scene} onClick={()=>setScene(s.index)}><img loading="lazy" src={poster(s.id,360)} alt="" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',zIndex:0}}/><span style={{position:'relative',zIndex:1}}>{s.name}</span></button>)}</div>
-        <button className="icon scene-next" title="Browse scenes" aria-label="Scroll cinematic scenes" onClick={()=>{const strip=sceneStrip.current;if(strip){const end=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-2;strip.scrollTo({left:end?0:strip.scrollLeft+strip.clientWidth,behavior:reduced?'instant':'smooth'})}}}><ChevronRight size={16}/></button>
-        <button className="auto glass" aria-label="Auto Rotate" aria-pressed={settings.rotate} onClick={()=>update({rotate:!settings.rotate})}><RotateCw size={17}/><span>Auto<br/>Rotate</span><i className={settings.rotate?'on':''}/></button>
+      <section className="scenes" aria-label="Cinematic scene selector" style={{display:'flex',flexDirection:'column',gap:6,height:'auto',minHeight:0}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}><button className="glass" style={{padding:'7px 12px',borderRadius:8,display:'flex',alignItems:'center',gap:8}} aria-expanded={galleryOpen} onClick={()=>{setGalleryOpen(v=>!v);setGalleryPage(Math.floor(Math.max(0,albumScenes.findIndex(s=>s.index===scene))/24))}}><ChevronDown size={16} style={{transform:galleryOpen?'none':'rotate(180deg)'}}/> Gallery · {albumScenes.length} images</button><button className="glass" style={{padding:'7px 12px',borderRadius:8}} aria-pressed={settings.rotate} onClick={()=>update({rotate:!settings.rotate})}>Auto rotate: {settings.rotate?'On':'Off'}</button></div>
+        {galleryOpen&&<div style={{display:'flex',alignItems:'center',gap:8,minWidth:0,width:'100%'}}>
+        <select aria-label="Gallery album" value={galleryAlbum} onChange={e=>{const id=e.target.value;setGalleryAlbum(id);setGalleryPage(0);setScene(scenes.findIndex(s=>id==='all'||s.album===id))}} style={{maxWidth:150,background:'#211329',color:'white',borderRadius:8}}><option value="all">All albums</option>{galleryAlbums.map(a=><option key={a.id} value={a.id}>{a.name} ({a.images.length})</option>)}</select>
+        <div className="scene-strip" ref={sceneStrip}>{albumScenes.slice(galleryPage*24,galleryPage*24+24).map(s=><button className={'scene '+(s.index===scene?'active':'')} key={s.id} aria-pressed={s.index===scene} onClick={()=>setScene(s.index)}><img loading="lazy" src={poster(s.id,360)} alt="" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',zIndex:0}}/><span style={{position:'relative',zIndex:1}}>{s.name}</span></button>)}</div>
+        <button className="icon" aria-label="Previous gallery page" disabled={galleryPage===0} onClick={()=>{setGalleryPage(p=>p-1);sceneStrip.current?.scrollTo({left:0})}}><ChevronLeft size={16}/></button><button className="icon" aria-label="Next gallery page" disabled={(galleryPage+1)*24>=albumScenes.length} onClick={()=>{setGalleryPage(p=>p+1);sceneStrip.current?.scrollTo({left:0})}}><ChevronRight size={16}/></button></div>}
       </section>
       <footer className="site-policies" style={{flexWrap:"wrap",rowGap:4}} aria-label="Site links">
         <a className="creator-credit" href="https://github.com/MTheUnexpected-1" target="_blank" rel="noopener noreferrer">Made by MTheUnexpected</a>
