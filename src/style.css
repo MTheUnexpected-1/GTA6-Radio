@@ -588,3 +588,52 @@ nav button[aria-current="page"],
 @media(min-width:761px){.topbar .top-controls{grid-template-columns:minmax(0,1fr) minmax(130px,22%) 38px!important}.topbar .top-controls nav{grid-template-columns:repeat(6,minmax(0,1fr))!important}.topbar .top-controls nav button{min-width:0;font-size:clamp(10px,1vw,14px)}}
 @media(max-width:760px){.topbar nav button{flex:1 0 15%;min-width:0}.topbar nav button span{font-size:9px}.vice-dashboard{display:flex;justify-content:flex-start;overflow-y:auto;pointer-events:auto}}
 @media(max-height:650px) and (min-width:761px){.vice-dashboard{display:grid;top:25%;bottom:24%;gap:6px}.vice-preview{aspect-ratio:auto;height:100%;max-height:180px}.vice-previews{height:100%;min-height:0}.vice-dashboard .vice-now{display:flex}.vice-dashboard .vice-cover{max-width:130px}}
+
+/* Phone-first radio: one now-playing surface, compact controls, full-bleed scenery. */
+@media(max-width:760px){
+ .app{height:100dvh;min-height:0}
+ .backplate,.backplate.ocean{background-size:cover;background-position:center}
+ .cinema:before{display:none}
+ .vignette{background:linear-gradient(180deg,#100819a0,transparent 30%,#10081955 55%,#100819ed 90%)}
+ .topbar{min-height:0;height:88px;padding:5px 8px;gap:6px}
+ .topbar .brand{flex-basis:44px;width:44px;height:44px}
+ .topbar .brand>span{width:44px!important;height:44px}
+ .topbar .top-controls{height:auto;gap:3px}
+ .topbar .search{height:30px}.topbar .search input{font-size:16px}
+ .topbar nav button{min-height:36px;padding:2px;gap:2px}
+ .vice-environment,.has-playback-tip .vice-environment{top:106px;padding:7px 9px;background:#170c2255;max-height:none}
+ .vice-environment b{font-size:11px}
+ .stations,.has-playback-tip .stations{display:none}
+ .vice-dashboard{top:158px;bottom:190px;left:12px;right:12px;display:flex;justify-content:center;align-items:center;gap:12px;overflow-y:auto}
+ .vice-dashboard .vice-now{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;width:100%}
+ .vice-dashboard .vice-cover{width:min(35vw,19dvh);max-width:150px;padding:8px;border-radius:18px}
+ .vice-dashboard .vice-now-copy{flex:none;width:100%}
+ .vice-dashboard h1{font-size:clamp(23px,6vw,32px);margin:4px 0}
+ .vice-now p{margin:0 0 4px}
+ .vice-previews{width:100%;max-width:400px;gap:8px}
+ .vice-preview{min-height:0;height:68px;padding:6px;border-width:1px;border-radius:12px}
+ .vice-preview h2{font-size:14px;margin:2px 0}
+ .vice-preview-icon{display:none}
+ .vice-preview b{font-size:8px;padding:2px 6px}
+ .dock{bottom:max(5px,env(safe-area-inset-bottom));left:10px;right:10px}
+ .dock-label{display:none}
+ .player,.mode-compact .player{grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:22px 48px 32px;gap:3px 6px;padding:8px 12px}
+ .player .album,.player .song{display:none}
+ .player .progress{grid-row:1;grid-column:1/-1}
+ .player .transport{grid-row:2;grid-column:1;gap:3px}
+ .player .transport .icon{width:36px;height:40px}
+ .player .play{width:46px;height:46px}
+ .player .favourite{grid-row:2;grid-column:2;width:40px;height:40px}
+ .player-tools{grid-row:3;grid-column:1;align-self:center}
+ .player-tools .video-toggle{min-height:30px}
+ .player .volume{grid-row:3;grid-column:1/-1;width:105px}
+ .site-policies{gap:8px;padding:2px 0 0}
+ .site-policies a{font-size:9px;min-height:17px}
+ .site-policies .creator-credit{flex-basis:auto;margin:0}
+ .toast{top:148px;bottom:auto;max-width:90vw;font-size:12px;pointer-events:none}
+ .overlay,.overlay.settings-overlay,.mode-compact .overlay{top:106px}
+ .gallery-popover{top:106px}
+ .official-video{bottom:160px;z-index:9}
+ .app:has(.overlay) .player .song{display:none}
+}
+@media(max-width:760px) and (max-height:650px){.vice-dashboard{top:148px;bottom:155px;gap:5px}.vice-dashboard .vice-cover{width:18dvh}.vice-previews{display:none}.vice-dashboard h1{font-size:22px}}
