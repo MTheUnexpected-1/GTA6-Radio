@@ -1,6 +1,6 @@
 import type { Settings, Track } from './data'
 import { YouTubePlayback } from './youtube'
-export const playable=(t:Track)=>Boolean(t.youtube||t.demo||t.file||t.preview)
+export const playable=(t:Track)=>Boolean(t.youtube||t.demo||t.file||t.preview||t.externalAudio)
 export function broadcast(tracks:Track[],station:string, now=Date.now()){
   if(!tracks.length)return
   const lengths=tracks.map(t=>t.duration||180)
@@ -16,6 +16,8 @@ export class AudioEngine {
   private latestSettings?:Settings
   private youtube=new YouTubePlayback(()=>this.onEnd())
   private usingYouTube=false
+  private external?:HTMLAudioElement
+  private usingExternal=false
   context?:AudioContext
   analyser?:AnalyserNode
   private output?:GainNode
@@ -81,6 +83,21 @@ export class AudioEngine {
     }).catch(()=>{})
   }
   async play(track:Track,offset:number,settings:Settings,tuning=false){
+    if(track.externalAudio){
+      this.pause()
+      const version=this.version
+      const el=this.external??(this.external=new Audio())
+      this.usingExternal=true;this.usingYouTube=false
+      el.src=track.externalAudio
+      el.volume=settings.volume;el.muted=settings.muted
+      el.onended=()=>{if(this.usingExternal&&this.playing)this.onEnd()}
+      el.onerror=()=>{if(this.usingExternal&&this.playing)this.onEnd()}
+      if(offset>0)el.currentTime=offset
+      try{await el.play()}catch(error){if(version===this.version)this.usingExternal=false;throw error}
+      if(version!==this.version)return false
+      this.playing=true;return true
+    }
+    this.external?.pause();this.usingExternal=false
     if(track.youtube){
       this.pause()
       const version=this.version
@@ -135,6 +152,7 @@ export class AudioEngine {
   pause(){
     ++this.version;this.playing=false
     this.youtube.pause()
+    this.external?.pause()
     if(this.pending){this.clear(this.pending);this.pending=undefined}
     this.decks.forEach(d=>d.el.pause())
     this.ambience.forEach(g=>g.gain.setTargetAtTime(0,this.context!.currentTime,.04))
@@ -142,11 +160,12 @@ export class AudioEngine {
   update(s:Settings){
     this.latestSettings=s
     this.youtube.update(s)
+    if(this.external){this.external.volume=s.volume;this.external.muted=s.muted}
     const time=this.context?.currentTime??0
     this.output?.gain.setTargetAtTime(s.muted?0:s.volume,time,.025)
     this.eq.forEach((node,i)=>node.gain.setTargetAtTime([s.low,s.mid,s.high][i],time,.05))
     this.ambience.forEach((node,i)=>node.gain.setTargetAtTime(this.playing?[s.ambient*.15,s.engine*.12,s.rain*.18][i]:0,time,.1))
   }
-  get media(){return this.usingYouTube?this.youtube.media:this.decks[this.current]?.el}
-  destroy(){this.youtube.destroy();this.decks.forEach(d=>this.clear(d));void this.context?.close()}
+  get media(){return this.usingExternal?this.external:this.usingYouTube?this.youtube.media:this.decks[this.current]?.el}
+  destroy(){this.external?.pause();this.external?.removeAttribute('src');this.youtube.destroy();this.decks.forEach(d=>this.clear(d));void this.context?.close()}
 }
