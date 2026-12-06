@@ -453,3 +453,43 @@ nav button[aria-current="page"],
 @media(max-width:1050px){.topbar{gap:8px;padding:0 9px}.topbar nav button{padding:0 9px}.topbar .brand{flex-basis:78px;width:78px}}
 @media(max-width:760px){.topbar{top:6px;left:7px;right:7px;height:auto;min-height:88px;padding:5px 8px;gap:6px;border-radius:16px;display:flex;align-items:center}.topbar .brand{width:58px;flex-basis:58px;height:58px}.topbar .brand>span{width:56px!important;height:56px}.topbar .top-controls{flex-wrap:wrap;gap:4px;min-width:0}.topbar .search{max-width:none;flex:1}.topbar .top-tool{width:30px;height:30px}.topbar nav{width:100%;overflow-x:auto;justify-content:space-between;gap:2px}.topbar nav button{padding:0 5px;min-height:29px;font-size:11px}}
 .mode-cruise .topbar,.mode-immersive .topbar,.sleeping .topbar{display:none}
+
+/* Dedicated phone layout: full-width touch controls, unobstructed scenery. */
+@media(max-width:760px){
+ .app{height:100dvh;min-height:0;overflow:hidden}
+ .topbar{top:max(8px,env(safe-area-inset-top));left:8px;right:8px;min-height:104px;padding:7px 9px;align-items:center}
+ .topbar .brand{align-self:center;min-width:0;flex:0 0 56px;width:56px}
+ .topbar .top-controls{display:flex;flex-wrap:wrap;align-content:center;min-height:0}
+ .topbar .search{height:36px;min-width:0}.topbar .search input{font-size:16px;width:100%;min-width:0}
+ .topbar nav{display:flex;justify-content:space-between;overflow-x:auto;gap:2px}
+ .topbar nav button{flex:1;min-height:40px;padding:4px;display:flex;flex-direction:column;gap:3px;font-size:10px}
+ .topbar nav button svg{display:block;width:15px;height:15px}
+ .topbar .top-tool{width:36px;height:36px}
+ .environment,.has-playback-tip .environment{top:124px;right:9px;width: min(55vw,200px);padding:7px 9px;text-align:right;max-height:65px;overflow:hidden}
+ .environment .world-time{display:none}.environment .location b{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:44vw}
+ .stations,.has-playback-tip .stations{top:124px;left:8px;max-height:35dvh;overflow:hidden}
+ .stations.collapsed{width:44px}.station-list{max-height:calc(35dvh - 65px);overflow-y:auto;touch-action:pan-y}
+ .dock{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom))}
+ .dock-label{padding-bottom:5px;justify-content:flex-end}.dock-label button{min-height:30px}
+ .player,.mode-compact .player{display:grid;grid-template-columns:52px minmax(0,1fr) 42px;grid-template-rows:52px 24px 54px 40px;gap:3px 8px;padding:10px 12px;min-height:0;border-radius:18px}
+ .player .album{grid-column:1;grid-row:1;width:50px;height:50px}
+ .player .song{grid-column:2;grid-row:1;margin:0;min-width:0}.player .song strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .player .favourite{grid-column:3;grid-row:1;width:42px;height:42px}
+ .player .progress{grid-column:1/-1;grid-row:2;min-width:0}
+ .player .transport{grid-column:1/-1;grid-row:3;width:100%;justify-content:space-evenly;gap:6px}
+ .player .transport .icon{display:flex;width:44px;height:44px}.player .play{width:52px;height:52px}
+ .player-tools{grid-column:1/3;grid-row:4;justify-self:start;gap:5px}.player-tools .video-toggle{min-height:36px}
+ .player .volume{grid-column:2/4;grid-row:4;justify-self:end;width:min(110px,42vw);max-width:none}.player .volume .icon{width:36px;height:36px}
+ .player input[type=range]{min-height:12px;touch-action:pan-y}.player input[type=range]::-webkit-slider-thumb{width:15px;height:15px}
+ .scenes{margin-top:7px}.scenes>div:first-child button{min-height:36px;font-size:11px}
+ .gallery-expanded{flex-wrap:wrap}.gallery-expanded select{max-width:none!important;min-height:34px;flex:1}.gallery-expanded .scene-strip{order:3;flex:0 0 100%;grid-auto-columns:31%;max-height:76px;touch-action:pan-x}.gallery-expanded>.icon{min-width:36px;min-height:36px}
+ .overlay,.overlay:not(.settings-overlay),.mode-compact .overlay{top:124px;left:8px;right:8px;bottom:8px;z-index:8;min-width:0}
+ .official-video{left:8px;right:8px;width:auto;bottom:280px;max-height:32dvh}
+ .site-policies{font-size:9px;gap:7px}
+ .playback-tip{display:none}
+}
+@media(max-width:760px) and (orientation:portrait){
+ .backplate{background-size:contain;background-repeat:no-repeat;background-position:center 38%;background-color:#100b18}
+ .cinema:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,#32203c,#100b18 75%)}
+ .vignette{background:linear-gradient(180deg,#100b1844,transparent 30%,transparent 55%,#100b18bb)}
+}
