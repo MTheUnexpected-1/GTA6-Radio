@@ -77,7 +77,7 @@ export function App(){
   const unavailableAd=useRef<()=>boolean>(()=>false)
   const adBreak=useRef<{next:Track;ad:Track}|undefined>(undefined)
   const songsUntilAd=useRef(1)
-  const nextAd=useRef<number|undefined>(undefined)
+  const adPool=useRef<{key:string;remaining:Track[];last?:string}>({key:'',remaining:[]})
   const offset=useRef(0)
   const stationPositions=useRef(new Map<string,{id:string;offset:number}>())
   const transition=useRef(0)
@@ -312,9 +312,23 @@ export function App(){
     if(!next)return
     if(automatic&&settings.live&&settings.radioAds&&adQueue.length&&!track.id.startsWith('ident-')&&--songsUntilAd.current<=0){
       songsUntilAd.current=3
-      const index=nextAd.current??(adClips.length?0:Math.floor(Math.random()*adQueue.length))
-      const ad=adQueue[index%adQueue.length]
-      nextAd.current=index+1
+      const key=JSON.stringify(adQueue.map(t=>t.id))
+      const pool=adPool.current
+      if(pool.key!==key||!pool.remaining.length){
+        pool.key=key
+        pool.remaining=[...adQueue]
+        for(let i=pool.remaining.length-1;i>0;i--){
+          const j=Math.floor(Math.random()*(i+1))
+          ;[pool.remaining[i],pool.remaining[j]]=[pool.remaining[j],pool.remaining[i]]
+        }
+        if(pool.remaining.length>1&&pool.remaining[pool.remaining.length-1].id===pool.last){
+          const i=pool.remaining.length-1
+          ;[pool.remaining[i],pool.remaining[0]]=[pool.remaining[0],pool.remaining[i]]
+        }
+      }
+      const ad=pool.remaining.pop()!
+      pool.last=ad.id
+      setVideoOpen(false)
       const current={next,ad}
       adBreak.current=current
       void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
@@ -389,7 +403,7 @@ export function App(){
   const progressDuration=trackId?(duration||track.duration||0):0
   const showOverlay=page!=='Radio'
   const showPlaybackTip=!showOverlay&&!tipDismissed&&!hidden
-  const youtubeAd=Boolean(isAd&&track.youtube)
+  
   return <div className={`app ${showPlaybackTip?'has-playback-tip':''} mode-${mode} ${hidden?'sleeping':''} ${reduced?'reduce-motion':''}`}>
     <Cinema scene={currentScene.id} video={getVideo(currentScene.id)} settings={renderSettings} onError={setNotice}/>
     <div className="vignette"/>
@@ -445,7 +459,7 @@ export function App(){
     </Panel></AnimatePresence>}</main>
     {mode==='immersive'&&settings.immersiveInfo&&<div className="immersive-song glass"><strong>{track.title}</strong><small>{track.artist}</small></div>}
     <button className="restore action" onClick={()=>update({mode:'standard'})}>Show controls</button>
-    <VideoPanel open={videoOpen||youtubeAd} title={trackId&&track.youtube?track.title:undefined} commercial={youtubeAd} close={()=>{if(youtubeAd)finishAd();setVideoOpen(false)}}/>
+    <VideoPanel open={videoOpen} title={trackId&&track.youtube?track.title:undefined} close={()=>setVideoOpen(false)}/>
     <div className="dock">
       <div className="dock-label"><span><i/> {trackId&&track.youtube?'YOUTUBE RADIO':'CINEMATIC DRIVE'}</span><button onClick={()=>navTo('Stations')}><Radio size={12}/> {settings.live?'LIVE RADIO':'MUSIC PLAYER'}</button><button className="stream-shortcut" onClick={()=>{navTo('Tracks');setCatalogueStation('');setTrackSource('streaming')}}><Music2 size={12}/> STREAM TRACKS</button></div>
       <section className="player glass" aria-label="Music player">
@@ -460,7 +474,7 @@ export function App(){
           <button className={'icon optional '+(repeat?'accent':'')} aria-label="Repeat" aria-pressed={repeat} title="Repeat track in music player mode" onClick={()=>{setRepeat(!repeat);update({live:false})}}><Repeat size={18}/></button>
         </div>
         <div className="volume"><button className="icon" aria-label={settings.muted?'Unmute':'Mute'} onClick={()=>update({muted:!settings.muted})}>{settings.muted||settings.volume===0?<VolumeX size={21}/>:<Volume2 size={21}/>}</button><input style={{'--fill':(settings.muted?0:settings.volume*100)+'%'} as CSSProperties} aria-label="Volume" type="range" min="0" max="1" step=".01" value={settings.muted?0:settings.volume} onChange={e=>update({volume:Number(e.target.value),muted:false})}/></div>
-        <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen||youtubeAd} onClick={()=>{if(youtubeAd)finishAd();else setVideoOpen(!videoOpen)}}>{youtubeAd?'Skip ad':'Video'} {videoOpen||youtubeAd?'▾':'▴'}</button><button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
+        <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen} onClick={()=>setVideoOpen(!videoOpen)}>Video {videoOpen?'▾':'▴'}</button>{isAd&&<button className="video-toggle" onClick={finishAd}>Skip ad</button>}<button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
         <div className="progress"><small>{timeText(position)}</small><input aria-label="Track progress" type="range" min="0" max={progressDuration||1} step=".1" value={Math.min(position,progressDuration)} style={{'--fill':(progressDuration?position/progressDuration*100:0)+'%'} as CSSProperties} onChange={e=>seek(Number(e.target.value))}/><small>{timeText(progressDuration)}</small></div>
       </section>
       <section className="scenes" aria-label="Cinematic scene selector">
