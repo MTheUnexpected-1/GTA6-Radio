@@ -1,5 +1,7 @@
 import type { Settings, Track } from './data'
 
+export type YouTubeNotice = {message:string;code?:number;videoId?:string}
+
 type Player = {
   loadVideoById(options:{videoId:string;startSeconds:number;endSeconds?:number}):void
   pauseVideo():void
@@ -30,6 +32,7 @@ export class YouTubePlayback {
   private player?:Player
   private loading?:Promise<void>
   private active=false
+  private videoId?:string
   private clip?:Track['youtubeClip']
   private disposed=false
   constructor(private ended:()=>void){}
@@ -43,13 +46,16 @@ export class YouTubePlayback {
         playerVars:{controls:0,disablekb:1,fs:0,rel:0,playsinline:1,origin:location.origin},
         events:{onReady:()=>resolve(),onStateChange:(event:{data:number})=>{if(event.data===0&&this.active)this.ended()},
           onAutoplayBlocked:()=>this.report('Press Video and play the video to allow YouTube playback.'),
-          onError:(event:{data:number})=>{if(!this.active)return;this.report(event.data===153?'YouTube rejected player identification (153). Check the site referrer policy.':`YouTube playback error (${event.data}). Try the next track.`)}}
+          onError:(event:{data:number})=>{if(!this.active)return;this.report(event.data===153?'YouTube rejected player identification (153). Check the site referrer policy.':`YouTube playback error (${event.data}). Try the next track.`,event.data)}}
       })
     })).catch(error=>{this.loading=undefined;throw error})
   }
-  private report(message:string){window.dispatchEvent(new CustomEvent('youtube-notice',{detail:message}))}
+  private report(message:string,code?:number){
+    window.dispatchEvent(new CustomEvent<YouTubeNotice>('youtube-notice',{detail:{message,code,videoId:this.videoId}}))
+  }
   play(videoId:string,startSeconds:number,settings:Settings,clip?:Track['youtubeClip']){
     this.active=true
+    this.videoId=videoId
     this.clip=clip
     this.update(settings)
     this.player!.loadVideoById({videoId,startSeconds:startSeconds+(clip?.start??0),endSeconds:clip?.end})

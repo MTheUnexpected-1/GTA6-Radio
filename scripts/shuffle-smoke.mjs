@@ -17,6 +17,7 @@ try {
       constructor(host,{events}) {
         setTimeout(()=>events.onReady(),0)
         window.finishTrack=()=>events.onStateChange({data:0})
+        window.failTrack=code=>events.onError({data:code})
       }
       loadVideoById(track) {window.loadedTracks ??= [];window.loadedTracks.push(track)}
       pauseVideo() {}
@@ -113,6 +114,17 @@ try {
   assert.equal(await source.getAttribute('href'),nextSource)
   assert.equal(await loadedVideo(),videoId(nextSource))
   console.log('The Vault Radio keeps distinct recording sources in Music Player mode after reload.')
+
+  const video = page.getByRole('button',{name:/^Video/})
+  await video.click()
+  assert.equal(await video.getAttribute('aria-expanded'),'true')
+  await button('Repeat').click()
+  await nextTrack(()=>page.evaluate(()=>window.failTrack(150)))
+  assert.notEqual(await loadedVideo(),videoId(nextSource))
+  assert.equal(await video.getAttribute('aria-expanded'),'false')
+  await nextTrack(()=>button('Next track').click())
+  assert.notEqual(await loadedVideo(),videoId(nextSource))
+  console.log('YouTube error 150 closes the video and advances past the rejected recording.')
 } finally {
   await browser.close()
 }

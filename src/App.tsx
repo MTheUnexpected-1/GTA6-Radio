@@ -7,6 +7,7 @@ import { CarFront, Monitor, Clock, CloudSun, Moon, ChevronDown, ChevronLeft, Che
 import { defaults,defaultStation,demos,idents,galleryAlbums,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,compilationAds,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
 import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './storage'
 import { AudioEngine,playable } from './audio'
+import type { YouTubeNotice } from './youtube'
 import { VideoPanel } from './VideoPanel'
 import { Cinema } from './Cinema'
 import { MostPlayed,Streaming,YouTubeChart,getCatalogue,type StreamTrack } from './Streaming'
@@ -106,7 +107,8 @@ export function App(){
   const [phoneFocus,setPhoneFocus]=useState(false)
   const [engine]=useState(()=>new AudioEngine())
   const booted=useRef(false)
-  const unavailableAd=useRef<()=>boolean>(()=>false)
+  const handleYouTubeNotice=useRef<(notice:YouTubeNotice)=>void>(()=>{})
+  const blockedVideos=useRef(new Set<string>())
   const adBreak=useRef<{next:Track;ad:Track;remaining:number;onNextStarted?:()=>void}|undefined>(undefined)
   const trialLast=useRef('')
   const trialPool=useRef<string[]>([])
@@ -156,7 +158,8 @@ export function App(){
   const reduced=preferenceReduced||settings.reduced
   const renderSettings=useMemo(()=>({...settings,reduced}),[settings,reduced])
   const stationTracks=(id:string)=>catalogueTracks.filter(t=>collectionIncludes(t,id))
-  const available=(id:string)=>stationTracks(id).filter(playable)
+  const canPlay=(item:Track)=>playable(item)&&(!item.youtube||!blockedVideos.current.has(item.youtube))
+  const available=(id:string)=>stationTracks(id).filter(canPlay)
   const getVideo=(id:string)=>{
     const asset=assets.find(a=>a.kind==='video'&&a.target===id&&a.quality===settings.videoQuality)??assets.find(a=>a.kind==='video'&&a.target===id)
     return asset?urls[asset.id]:undefined
@@ -194,7 +197,7 @@ export function App(){
     return ()=>{events.forEach(event=>window.removeEventListener(event,wake));clearTimeout(timer)}
   },[settings.mode,settings.saver,page])
   useEffect(()=>{
-    const report=(event:Event)=>{if(unavailableAd.current())return;engine.pause();setNotice((event as CustomEvent<string>).detail);setPlaying(false)}
+    const report=(event:Event)=>handleYouTubeNotice.current((event as CustomEvent<YouTubeNotice>).detail)
     window.addEventListener('youtube-notice',report)
     return ()=>window.removeEventListener('youtube-notice',report)
   },[engine])
@@ -250,6 +253,10 @@ export function App(){
     else void operation.catch(fallback)}catch{fallback()}
   }
   const begin=async(t:Track,at=0,tuning=false,quiet=false,onStarted?:()=>void)=>{
+    if(t.youtube&&blockedVideos.current.has(t.youtube)){
+      setNotice('This track is unavailable for embedded playback.')
+      return false
+    }
     const token=++transition.current
     try{
       const started=await engine.play(t,at,settings,tuning)
@@ -297,12 +304,6 @@ export function App(){
     }
     adBreak.current=undefined
     void begin(current.next,0,false,false,current.onNextStarted)
-  }
-  unavailableAd.current=()=>{
-    if(!adBreak.current?.ad.youtube)return false
-    setNotice('YouTube could not play this commercial. Returning to the station.')
-    finishAd()
-    return true
   }
   const tune=(id:string)=>{
     if(settings.live&&collectionIncludes(track,station)){
@@ -416,10 +417,10 @@ export function App(){
     const list=settings.live
       ?available(station)
       :queue.length
-        ?queue.flatMap(id=>allTracks.find(t=>t.id===id&&playable(t))??[])
+        ?queue.flatMap(id=>allTracks.find(t=>t.id===id&&canPlay(t))??[])
         :!trackId||trackId.startsWith('stream:')
           ?available(station)
-          :trackList.filter(playable)
+          :trackList.filter(canPlay)
     if(!list.length)return
     const index=list.findIndex(t=>t.id===track.id)
     if(direction<0&&position>3&&!automatic){seek(0);return}
@@ -497,6 +498,26 @@ export function App(){
       }
     }
     void begin(next,0,false,false,onNextStarted)
+    return true
+  }
+  handleYouTubeNotice.current=({message,code,videoId})=>{
+    const blocked=videoId&&(code===101||code===150)
+    if(blocked)blockedVideos.current.add(videoId)
+    if(adBreak.current?.ad.youtube){
+      if(blocked)setVideoOpen(false)
+      setNotice('YouTube could not play this commercial. Returning to the station.')
+      finishAd()
+      return
+    }
+    engine.pause()
+    setPlaying(false)
+    if(blocked){
+      setVideoOpen(false)
+      if(skip(1))return
+      setNotice('No playable tracks remain in this queue.')
+      return
+    }
+    setNotice(message)
   }
   engine.onEnd=()=>skip(1,true)
   // Seeking in YouTube can clear its end boundary; keep the break bounded.
@@ -651,7 +672,7 @@ export function App(){
           <button className={'icon optional '+(repeat?'accent':'')} aria-label="Repeat" aria-pressed={repeat} title="Repeat current track" onClick={()=>setRepeat(value=>!value)}><Repeat size={18}/></button>
         </div>
         <div className="volume"><button className="icon" aria-label={settings.muted?'Unmute':'Mute'} onClick={()=>update({muted:!settings.muted})}>{settings.muted||settings.volume===0?<VolumeX size={21}/>:<Volume2 size={21}/>}</button><input style={{'--fill':(settings.muted?0:settings.volume*100)+'%'} as CSSProperties} aria-label="Volume" type="range" min="0" max="1" step=".01" value={settings.muted?0:settings.volume} onChange={e=>update({volume:Number(e.target.value),muted:false})}/></div>
-        <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen} onClick={()=>setVideoOpen(!videoOpen)}>Video {videoOpen?'▾':'▴'}</button>{isAd&&<button className="video-toggle" onClick={()=>finishAd(true)}>Skip ad</button>}<button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
+        <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen} disabled={Boolean(track.youtube&&blockedVideos.current.has(track.youtube))} onClick={()=>setVideoOpen(!videoOpen)}>Video {videoOpen?'▾':'▴'}</button>{isAd&&<button className="video-toggle" onClick={()=>finishAd(true)}>Skip ad</button>}<button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
         <div className="progress"><small>{timeText(position)}</small><input aria-label="Track progress" type="range" min="0" max={progressDuration||1} step=".1" value={Math.min(position,progressDuration)} style={{'--fill':(progressDuration?position/progressDuration*100:0)+'%'} as CSSProperties} onChange={e=>seek(Number(e.target.value))}/><small>{timeText(progressDuration)}</small></div>
       </section>
       

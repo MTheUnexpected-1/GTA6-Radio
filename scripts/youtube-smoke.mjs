@@ -17,7 +17,7 @@ await video.waitFor();assert.equal(await page.getByRole('button',{name:'Shuffle'
 await page.getByRole('button',{name:'Tracks',exact:true}).click()
 const filter=page.getByRole('combobox',{name:'Streaming station'})
 await filter.selectOption('')
-await page.getByText(/^801 songs · 801 YouTube · 801 playable/).waitFor()
+await page.getByText(/^801 songs · 800 YouTube · 800 playable/).waitFor()
 await page.getByRole('combobox',{name:'Source category'}).selectOption('Official Singles & Trailers')
 await page.getByText(/^17 songs ·/).waitFor()
 await page.getByRole('combobox',{name:'Source category'}).selectOption('')
