@@ -366,3 +366,30 @@ nav button[aria-current="page"],
   .brand-logo{width:32px}
   .brand-name{flex-direction:row;align-items:baseline;gap:7px}
 }
+
+.playback-tip {
+  position:absolute;
+  z-index:8;
+  top:74px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  width:min(560px,calc(100% - 24px));
+  align-items:center;
+  gap:12px;
+  padding:7px 8px 7px 14px;
+  border-radius:12px;
+  background:#201126eb;
+}
+.playback-tip p{flex:1;margin:0;font-size:13px;line-height:1.35}
+.playback-tip a{flex:none;color:var(--accent);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.playback-tip button{width:38px;height:38px;font-size:24px;line-height:1}
+.has-playback-tip .environment{top:139px}
+.has-playback-tip .stations{top:max(139px,20.5vh)}
+@media(max-width:760px){
+  .playback-tip{top:116px}
+  .has-playback-tip .stations,.has-playback-tip .environment{top:194px}
+}
+@media(max-height:540px){
+  .has-playback-tip .station-list{max-height:min(126px,25vh)}
+}

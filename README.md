@@ -24,7 +24,7 @@ The production build is written to `dist/`. The production preview runs at the U
 
 - **Radio** displays the chase-camera backdrop, scene selector and music player. Switch scenes without interrupting music. The automatic rotation toggle uses the interval in Settings.
 - **Radio ads** play timestamped chapters of the [GTA VI radio ad compilation](https://www.youtube.com/watch?v=hGZ3ocHlRk4) in the YouTube player between songs in Live Radio. Imported recordings take priority on the current device. Switch ads off under Settings → Audio.
-- **Background audio** uses the browser’s native media player for local audio and supported previews. Enable it under Settings → Audio. Browser and OS support vary.
+- **Listening guide** explains Brave playback settings and how to add the radio to your Home Screen. Browser and media-provider support vary.
 - **Stations** tunes the catalogue station playlists. Each station queues only its playable recordings and remembers its position while another station is playing. Songs with no available audio still appear in the station playlist.
 - **Tracks** imports local audio, searches catalogue metadata, filters by artist, album, genre or station, assigns stations, adds tracks to playlists, and shows favourites or recent listening history. Playing a specific row starts music player mode with the filtered tracks as the queue.
 - **Settings** controls themes, neon, video, audio, equalizer, ambience, visualization, shortcuts, display modes and preference backups. Escape returns from Immersive or Cruise to the standard radio. A visible **Show controls** button also restores the full interface.

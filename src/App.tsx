@@ -32,14 +32,16 @@ function PlayerArtwork({sources}:{sources:string[]}){
     onError={()=>setIndex(current=>current+1)}/>
 }
 
-// iPhone and iPad browsers benefit from native audio without a Web Audio graph.
-const prefersNativeAudio=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||
-  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+const playbackTipKey='radio-playback-tip-dismissed'
+function playbackTipDismissed(){
+  try{return sessionStorage.getItem(playbackTipKey)==='yes'}catch{return false}
+}
 
 export function App(){
   const [notice,setNotice]=useState('')
+  const [tipDismissed,setTipDismissed]=useState(playbackTipDismissed)
   const [saved,save]=usePersist<Partial<Settings>>('preferences',{},setNotice,(stored,current)=>({...cleanPreferences(stored),...current}))
-  const settings=useMemo(()=>({...defaults,backgroundAudio:prefersNativeAudio(),...saved}),[saved])
+  const settings=useMemo(()=>({...defaults,...saved}),[saved])
   const update=(changes:Partial<Settings>)=>save(old=>({...old,...changes}))
   const [stored,setStored]=usePersist<Track[]>('tracks',[],setNotice)
   const [adClips,setAdClips]=usePersist<Track[]>('radio-ad-clips',[],setNotice)
@@ -192,10 +194,10 @@ export function App(){
     if(!operation)setNotice('Fullscreen is unavailable in this browser.')
     else void operation.catch(()=>setNotice('Fullscreen is unavailable in this browser window.'))
   }
-  const begin=async(t:Track,at=0,tuning=false,quiet=false,playbackSettings=settings)=>{
+  const begin=async(t:Track,at=0,tuning=false,quiet=false)=>{
     const token=++transition.current
     try{
-      const started=await engine.play(t,at,playbackSettings,tuning)
+      const started=await engine.play(t,at,settings,tuning)
       if(!started||token!==transition.current)return false
       const continuing=at>0&&t.id===trackId&&booted.current
       const musical=!t.id.startsWith('ident-')&&!t.id.startsWith('ad-')
@@ -212,13 +214,6 @@ export function App(){
       }
       return false
     }
-  }
-  const updatePreferences=(changes:Partial<Settings>)=>{
-    update(changes)
-    if(changes.backgroundAudio===undefined||!trackId||track.youtube||!engine.playing||
-      changes.backgroundAudio===engine.usingNative)return
-    const at=engine.media?.currentTime??position
-    void begin(track,at,false,false,{...settings,...changes})
   }
   const finishAd=()=>{
     const current=adBreak.current
@@ -246,7 +241,7 @@ export function App(){
     const picked=resumed??list[shuffle?Math.floor(Math.random()*list.length):0]
     if(picked){
       void begin(picked,resumed?position?.offset??0:0,true)
-      if(picked.youtube&&settings.radioAds&&adClips[0]&&!settings.backgroundAudio)engine.prepareAdPlayback(adClips[0])
+      if(picked.youtube&&settings.radioAds&&adClips[0])engine.prepareAdPlayback(adClips[0])
     }
     else {
       ++transition.current;engine.pause();setPlaying(false);setTrackId('');setPosition(0);setDuration(0)
@@ -298,7 +293,7 @@ export function App(){
       const next=current??list[shuffle?Math.floor(Math.random()*list.length):0]
       if(next){
         update({live:true});void begin(next,current&&booted.current?offset.current:0)
-        if(next.youtube&&settings.radioAds&&adClips[0]&&!settings.backgroundAudio)engine.prepareAdPlayback(adClips[0])
+        if(next.youtube&&settings.radioAds&&adClips[0])engine.prepareAdPlayback(adClips[0])
         return
       }
       if(settings.live){if(registry.length)tune(station);return}
@@ -330,12 +325,11 @@ export function App(){
   useEffect(()=>{
     if(playing&&isAd&&track.youtubeClip&&duration>0&&position>=duration)finishAd()
   },[playing,isAd,track.youtubeClip,position,duration])
-  engine.onInterrupted=()=>{offset.current=engine.media?.currentTime??0;setPlaying(false)}
   useEffect(()=>{
     if(playing&&adBreak.current&&(!settings.radioAds||!settings.live))finishAd()
   },[settings.radioAds,settings.live])
   useEffect(()=>{
-    if(track.youtube||!playing||engine.usingNative||!settings.crossfade||settings.live||!duration||position<duration-settings.crossfade||position<1)return
+    if(track.youtube||!playing||!settings.crossfade||settings.live||!duration||position<duration-settings.crossfade||position<1)return
     const signature=playback.current
     if(prepared.current===signature)return
     prepared.current=signature;skip(1,true)
@@ -346,35 +340,6 @@ export function App(){
     if(listening.current)listening.current.last=next
     offset.current=next;setPosition(next)
   }
-  const mediaControls=useRef({toggle,skip,seek})
-  mediaControls.current={toggle,skip,seek}
-  const nativeSession=Boolean(trackId&&!track.youtube&&engine.usingNative)
-  useEffect(()=>{
-    if(!nativeSession||!navigator.mediaSession)return
-    const session=navigator.mediaSession
-    if(typeof MediaMetadata!=='undefined')session.metadata=new MediaMetadata({
-      title:track.title,artist:track.artist??'',album:track.album??activeStation.name,
-    })
-    const handlers:Partial<Record<MediaSessionAction,MediaSessionActionHandler>>={
-      play:()=>{if(!engine.playing)mediaControls.current.toggle()},
-      pause:()=>{if(engine.playing)mediaControls.current.toggle()},
-      previoustrack:()=>mediaControls.current.skip(-1),
-      nexttrack:()=>mediaControls.current.skip(1),
-      seekto:details=>{if(details.seekTime!==undefined)mediaControls.current.seek(details.seekTime)},
-    }
-    const supported:MediaSessionAction[]=[]
-    for(const action of Object.keys(handlers) as MediaSessionAction[]){
-      try{session.setActionHandler(action,handlers[action]!);supported.push(action)}catch{/* Browser omits this action. */}
-    }
-    return ()=>{
-      supported.forEach(action=>session.setActionHandler(action,null))
-      session.metadata=null
-      session.playbackState='none'
-    }
-  },[nativeSession,track.title,track.artist,track.album,activeStation.name,engine])
-  useEffect(()=>{
-    if(nativeSession&&navigator.mediaSession)navigator.mediaSession.playbackState=playing?'playing':'paused'
-  },[nativeSession,playing,trackId])
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       if(e.key==='Escape'){if(page==='Radio'&&(settings.mode==='immersive'||settings.mode==='cruise'))update({mode:'standard'});setPage('Radio');return}
@@ -421,8 +386,9 @@ export function App(){
   const mode=page==='Radio'?settings.mode:'standard'
   const progressDuration=trackId?(duration||track.duration||0):0
   const showOverlay=page!=='Radio'
+  const showPlaybackTip=!showOverlay&&!tipDismissed&&!hidden
   const youtubeAd=Boolean(isAd&&track.youtube)
-  return <div className={`app mode-${mode} ${hidden?'sleeping':''} ${reduced?'reduce-motion':''}`}>
+  return <div className={`app ${showPlaybackTip?'has-playback-tip':''} mode-${mode} ${hidden?'sleeping':''} ${reduced?'reduce-motion':''}`}>
     <Cinema scene={currentScene.id} video={getVideo(currentScene.id)} settings={renderSettings} onError={setNotice}/>
     <div className="vignette"/>
     <header className="topbar">
@@ -436,6 +402,14 @@ export function App(){
         <button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
       </div>
     </header>
+    {showPlaybackTip&&<aside className="playback-tip glass" aria-label="Playback tip">
+      <p>For background playback on supported media, try Brave.</p>
+      <a href="/listening.html">Learn how</a>
+      <button className="icon" type="button" aria-label="Dismiss playback tip" onClick={()=>{
+        setTipDismissed(true)
+        try{sessionStorage.setItem(playbackTipKey,'yes')}catch{/* Keep the dismissal for this visit. */}
+      }}>×</button>
+    </aside>}
     <aside className={'stations glass '+(collapsed?'collapsed':'')} aria-label="Radio station selector">
       <div className="station-caption"><span>RADIO STATIONS</span><button className="icon" aria-expanded={!collapsed} aria-label={collapsed?'Expand station selector':'Collapse station selector'} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<ChevronRight size={15}/>:<ChevronLeft size={15}/>}</button></div>
       <div className="station-list" ref={stationList}>{radioDial.map(s=><button key={s.id} className={'station '+(s.id===station?'active':'')} aria-pressed={s.id===station} aria-label={`Tune ${s.name}`} title={s.name} onClick={()=>tune(s.id)} style={{'--station-color':s.color} as CSSProperties}>
@@ -464,7 +438,7 @@ export function App(){
       {page==='Tracks'&&trackSource==='local'&&<Library tracks={trackList} query={query} play={selectTrack} assign={(id,value)=>{const t=trackList.find(t=>t.id===id);if(t)setStored(old=>[...old.filter(r=>r.id!==id),{...t,station:value}])}} importAudio={importAudio} importCatalogue={importCatalogue} favourites={favourites} toggle={heart} history={history} playlists={playlists} setPlaylists={setPlaylists} selectedPlaylist={playlist} setSelectedPlaylist={setPlaylist}/>}
       {page==='Stations'&&<><div className="toolbar"><button className={'action '+(settings.live?'selected':'')} aria-pressed={settings.live} onClick={()=>{update({live:true});if(playing&&!settings.live)tune(station)}}><Radio/> Live radio</button><button className={'action '+(!settings.live?'selected':'')} aria-pressed={!settings.live} onClick={()=>update({live:false})}><Music2/> Music player</button></div><StationPanel active={station} choose={tune} count={id=>stationTracks(id).length} logo={id=>getImage('logo',id)}/></>}
       {page==='Playlists'&&<Playlists stations={cataloguePlaylists} openStation={id=>{setCatalogueStation(id);setQuery('');setTrackSource('streaming');setPage('Tracks')}} lists={playlists} setLists={setPlaylists} open={id=>{setPlaylist(id);setTrackSource('local');setPage('Tracks')}}/>}
-      {page==='Settings'&&<Preferences s={settings} update={updatePreferences} openLocalLibrary={()=>{navTo('Tracks');setTrackSource('local')}} isYouTube={Boolean(trackId&&track.youtube)} adClips={adClips} importAdClips={importAdClips}
+      {page==='Settings'&&<Preferences s={settings} update={update} isYouTube={Boolean(trackId&&track.youtube)} adClips={adClips} importAdClips={importAdClips}
         removeAdClip={id=>setAdClips(previous=>previous.filter(clip=>clip.id!==id))} hasImportedVideo={assets.some(asset=>asset.kind==='video')}/>}
     </Panel></AnimatePresence>}</main>
     {mode==='immersive'&&settings.immersiveInfo&&<div className="immersive-song glass"><strong>{track.title}</strong><small>{track.artist}</small></div>}
@@ -492,7 +466,8 @@ export function App(){
         <button className="icon scene-next" title="Browse scenes" aria-label="Scroll cinematic scenes" onClick={()=>{const strip=sceneStrip.current;if(strip){const end=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-2;strip.scrollTo({left:end?0:strip.scrollLeft+strip.clientWidth,behavior:reduced?'instant':'smooth'})}}}><ChevronRight size={16}/></button>
         <button className="auto glass" aria-label="Auto Rotate" aria-pressed={settings.rotate} onClick={()=>update({rotate:!settings.rotate})}><RotateCw size={17}/><span>Auto<br/>Rotate</span><i className={settings.rotate?'on':''}/></button>
       </section>
-      <footer className="site-policies" aria-label="Site policies">
+      <footer className="site-policies" aria-label="Site links">
+        <a href="/listening.html">Listening guide</a>
         <a href="/terms.html" target="_blank" rel="noopener">Terms of Service</a>
         <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
       </footer>

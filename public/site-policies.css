@@ -17,3 +17,10 @@ p { margin: .5rem 0 .9rem; }
 .date { color: #c5b7c6; }
 a { color: #ff9ad4; text-underline-offset: .2em; }
 a:focus-visible { outline: 2px solid #ff9ad4; outline-offset: 4px; }
+
+.guide-devices{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.25rem 0}
+.guide-devices a{display:inline-block;padding:.45rem .75rem;border:1px solid #68445f;border-radius:.5rem}
+section[id]{scroll-margin-top:1rem}
+h3{font-size:1rem;margin:1.05rem 0 .35rem}
+ol{padding-left:1.5rem}
+li+li{margin-top:.4rem}
