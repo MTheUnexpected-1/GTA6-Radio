@@ -1,7 +1,7 @@
 import { cleanPreferences } from './preferences'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import { ChevronDown, ChevronLeft, ChevronRight, Disc3, Expand, Heart, ListMusic, MapPin, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { Clock, CloudSun, Moon, ChevronDown, ChevronLeft, ChevronRight, Disc3, Expand, Heart, ListMusic, MapPin, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { defaults,defaultStation,demos,idents,galleryAlbums,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,compilationAds,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
 import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './storage'
 import { AudioEngine,playable } from './audio'
@@ -497,6 +497,12 @@ export function App(){
   const mode=page==='Radio'?settings.mode:'standard'
   const progressDuration=trackId?(duration||track.duration||0):0
   useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){setGalleryOpen(false);setVideoOpen(false);setPage('Radio')}};window.addEventListener('keydown',close);return ()=>window.removeEventListener('keydown',close)},[])
+  const [worldClock,setWorldClock]=useState(()=>Date.now())
+  useEffect(()=>{const timer=window.setInterval(()=>setWorldClock(Date.now()),30000);return ()=>window.clearInterval(timer)},[])
+  const worldTime=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(worldClock)
+  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}).format(worldClock))
+  const night=hour<6||hour>=20
+  const phase=night?'Night':hour<8?'Sunrise':hour>=17?'Golden hour':'Daytime'
   const showOverlay=page!=='Radio'
   const showPlaybackTip=!showOverlay&&!tipDismissed&&!hidden
   
@@ -537,10 +543,12 @@ export function App(){
       </button>)}</div>
       <button className="station-footer icon" aria-label="Show all stations" onClick={()=>navTo('Stations')}><ChevronDown size={17}/></button>
     </aside>
-    <aside className="environment glass" aria-label="Simulated environment">
-      <div className="location"><MapPin size={16}/><div><b>{currentScene.name}</b><small>{currentScene.area}</small></div></div>
-      <div className="world-time"><span>VICED GALLERY</span><b>{currentScene.area}</b></div>
+    <aside className="environment glass vice-environment" aria-label="Simulated Vice City conditions" title="Simulated weather; clock follows Miami local time">
+      <div className="location"><MapPin size={19}/><div><b>Vice City</b><small>{currentScene.area}</small></div></div>
+      <div className="vice-condition"><Clock size={19}/><div><b>{worldTime}</b><small>{phase}</small></div></div>
+      <div className="vice-condition">{night?<Moon size={21}/>:<CloudSun size={21}/>}<div><b>{night?24:28}°C</b><small>{night?'Clear':'Partly cloudy'} · Sim.</small></div></div>
     </aside>
+    {!showOverlay&&mode==='standard'&&<section className="vice-now" aria-label="Now playing"><div className="vice-cover"><PlayerArtwork sources={artwork}/></div><div className="vice-now-copy"><small>NOW PLAYING</small><h1>{trackId?track.title:'Tune into Vice City'}</h1><p>{trackId?track.artist:'Your soundtrack to Leonida'}</p><b>{activeStation.name}</b><div className={'vice-spectrum '+(playing?'moving':'')} aria-hidden="true">{Array.from({length:24},(_,i)=><i key={i} style={{height:8+(i*17%31),animationDelay:(i%7)*-.12+'s'}}/>)}</div></div></section>}
     <main className={page==='Settings'?'overlay settings-overlay':'overlay'}>{showOverlay&&<AnimatePresence mode="wait"><Panel key={page} title={page==='Tracks'?'Track Library':page} subtitle={{Tracks:'Stream catalogue tracks or play your local collection.',Stations:'Tune the dial or switch between live radio and manual playback.',Playlists:'Build a queue for your next drive.',Settings:'Dial in your sound and cinematic experience.'}[page]??''} close={()=>navTo('Radio')} reduced={reduced}>
       {page==='Tracks'&&<div className="toolbar filters" aria-label="Track source">
         <button className={trackSource==='streaming'?'selected':''} aria-pressed={trackSource==='streaming'} onClick={()=>{setPlaylist(undefined);setCatalogueStation('');setTrackSource('streaming')}}><Radio size={15}/> Stream GTA catalogue</button>
