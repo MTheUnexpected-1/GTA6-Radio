@@ -572,6 +572,7 @@ export function App(){
         <button className="auto glass" aria-label="Auto Rotate" aria-pressed={settings.rotate} onClick={()=>update({rotate:!settings.rotate})}><RotateCw size={17}/><span>Auto<br/>Rotate</span><i className={settings.rotate?'on':''}/></button>
       </section>
       <footer className="site-policies" style={{flexWrap:"wrap",rowGap:4}} aria-label="Site links">
+        <a className="creator-credit" href="https://github.com/MTheUnexpected-1" target="_blank" rel="noopener noreferrer">Made by MTheUnexpected</a>
         <a href="/credits.html" target="_blank" rel="noopener noreferrer">Credits</a>
         <a href="/listening.html">Listening guide</a>
         <a href="/terms.html" target="_blank" rel="noopener">Terms of Service</a>
