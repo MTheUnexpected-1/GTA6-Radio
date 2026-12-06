@@ -372,7 +372,7 @@ export function App(){
       const current=list.find(t=>t.id===trackId)
       const next=current??list[shuffle?Math.floor(Math.random()*list.length):0]
       if(next){
-        update({live:true});void begin(next,current&&booted.current?offset.current:0)
+        void begin(next,current&&booted.current?offset.current:0)
         if(next.youtube&&settings.radioAds&&adClips[0])engine.prepareAdPlayback(adClips[0])
         return
       }
@@ -413,7 +413,13 @@ export function App(){
   const skip=(direction:number,automatic=false)=>{
     if(adBreak.current){if(isAd||!automatic)finishAd(automatic);return}
     if(automatic&&repeat&&track.id===trackId&&playable(track)){void begin(track);return}
-    const list=settings.live?available(station):queue.length?queue.flatMap(id=>allTracks.find(t=>t.id===id&&playable(t))??[]):trackList.filter(playable)
+    const list=settings.live
+      ?available(station)
+      :queue.length
+        ?queue.flatMap(id=>allTracks.find(t=>t.id===id&&playable(t))??[])
+        :!trackId||trackId.startsWith('stream:')
+          ?available(station)
+          :trackList.filter(playable)
     if(!list.length)return
     const index=list.findIndex(t=>t.id===track.id)
     if(direction<0&&position>3&&!automatic){seek(0);return}
