@@ -76,6 +76,7 @@ export function App(){
   const booted=useRef(false)
   const unavailableAd=useRef<()=>boolean>(()=>false)
   const adBreak=useRef<{next:Track;ad:Track;remaining:number}|undefined>(undefined)
+  const trialLast=useRef('')
   const adClock=useRef(new Map<string,number>())
   const adTick=useRef<{id:string;position:number}|undefined>(undefined)
   const adPool=useRef<{key:string;remaining:Track[];last?:string}>({key:'',remaining:[]})
@@ -363,6 +364,16 @@ export function App(){
       void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
       return
     }
+    if(automatic&&settings.live&&settings.experimentalRadio&&Math.random()<.85){
+      const ids=['19D1B1F3','0691CB73','154F68EE','07F50E39','129B2385','03B7C5BE','0D6F192C','13B3E5A8','1FBD3DBA','165FFC02','053B59B9','0AFE253F'].filter(id=>id!==trialLast.current)
+      const id=ids[Math.floor(Math.random()*ids.length)]
+      trialLast.current=id
+      const ad:Track={id:'ad-trial-'+id,title:'Experimental radio clip',artist:'GTA VI Explorer',externalAudio:'https://six.mics.dev/explorer/assets/radio_music/radio_'+id+'.ogg'}
+      const current={next,ad,remaining:0}
+      adBreak.current=current;setVideoOpen(false)
+      void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
+      return
+    }
     void begin(next)
   }
   engine.onEnd=()=>skip(1,true)
@@ -371,8 +382,8 @@ export function App(){
     if(playing&&isAd&&track.youtubeClip&&duration>0&&position>=duration)finishAd(true)
   },[playing,isAd,track.youtubeClip,position,duration])
   useEffect(()=>{
-    if(playing&&adBreak.current&&(!settings.radioAds||!settings.live))finishAd()
-  },[settings.radioAds,settings.live])
+    if(playing&&adBreak.current&&(!settings.live||(adBreak.current.ad.externalAudio?!settings.experimentalRadio:!settings.radioAds)))finishAd()
+  },[settings.radioAds,settings.live,settings.experimentalRadio])
   useEffect(()=>{
     if(track.youtube||!playing||!settings.crossfade||settings.live||!duration||position<duration-settings.crossfade||position<1)return
     const signature=playback.current
@@ -493,7 +504,7 @@ export function App(){
       <div className="dock-label"><span><i/> {trackId&&track.youtube?'YOUTUBE RADIO':'CINEMATIC DRIVE'}</span><button onClick={()=>navTo('Stations')}><Radio size={12}/> {settings.live?'LIVE RADIO':'MUSIC PLAYER'}</button><button className="stream-shortcut" onClick={()=>{navTo('Tracks');setCatalogueStation('');setTrackSource('streaming')}}><Music2 size={12}/> STREAM TRACKS</button></div>
       <section className="player glass" aria-label="Music player">
         <PlayerArtwork key={JSON.stringify(artwork)} sources={artwork}/>
-        <div className="song"><span>{isAd?'Commercial break':activeStation.name}</span><strong>{trackId?track.title:available(station).length?'Ready to tune':'Audio unavailable'}</strong><small>{trackId?(track.artist??'Unknown artist'):'Browse the station playlist'}{track.youtube?<> · <a href={track.youtubeUrl||`https://www.youtube.com/watch?v=${track.youtube}`} target="_blank" rel="noreferrer" aria-label="Open this track in YouTube">YouTube</a></>:track.preview&&<> · {track.links?.[0]?<a href={track.links[0]} target="_blank" rel="noreferrer">Apple Music preview</a>:'Apple Music preview'}</>}</small></div>
+        <div className="song"><span>{track.externalAudio?'Experimental radio':isAd?'Commercial break':activeStation.name}</span><strong>{trackId?track.title:available(station).length?'Ready to tune':'Audio unavailable'}</strong><small>{trackId?(track.artist??'Unknown artist'):'Browse the station playlist'}{track.youtube?<> · <a href={track.youtubeUrl||`https://www.youtube.com/watch?v=${track.youtube}`} target="_blank" rel="noreferrer" aria-label="Open this track in YouTube">YouTube</a></>:track.preview&&<> · {track.links?.[0]?<a href={track.links[0]} target="_blank" rel="noreferrer">Apple Music preview</a>:'Apple Music preview'}</>}</small></div>
         <button className={'icon favourite '+(favourites.includes(track.id)?'accent':'')} disabled={isAd} aria-label="Favourite current track" aria-pressed={favourites.includes(track.id)} onClick={()=>heart(track.id)}><Heart size={21} fill={favourites.includes(track.id)?'currentColor':'none'}/></button>
         <div className="transport">
           <button className={'icon optional '+(shuffle?'accent':'')} aria-label="Shuffle" aria-pressed={shuffle} title="Shuffle radios and playlists" onClick={()=>setShuffle(!shuffle)}><Shuffle size={17}/></button>
