@@ -16,6 +16,18 @@ An unofficial, browser-based cinematic radio experience inspired by Grand Theft 
 
 ---
 
+
+## 🌴 Vice City sunset console
+
+The new interface brings the Leonida nightlife aesthetic to the radio: neon glass navigation, a large now-playing display, station artwork, animated decorative spectrum bars and a compact environmental dashboard.
+
+- **Desktop and mobile:** responsive controls and a scenic-first phone gallery.
+- **Cinematic gallery:** 2,317 externally linked images across 14 shuffled Viced albums.
+- **Environment:** Miami-local clock, approximate day/night phase and explicitly simulated temperature and weather. These are not live game telemetry.
+- **Cruise and immersive modes:** keep the scenery visible with reduced controls.
+- **Future gameplay footage:** the cinematic layer can be paired with recorded location, time and weather metadata when available.
+
+
 ## 🌴 Welcome to Leonida
 
 Tune into your favourite station, cruise through cinematic scenes and discover the soundtrack in a neon-soaked interface. No game installation is required to use the radio website.
