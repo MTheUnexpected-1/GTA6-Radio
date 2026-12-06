@@ -66,8 +66,8 @@ export const scenes = [
   {id:'keys',name:'Leonida Keys',area:'OVERSEAS HIGHWAY',time:'7:28 PM',weather:'Clear skies',temp:83},
   {id:'beach',name:'Ocean Beach',area:'VICE CITY, LEONIDA',time:'7:56 PM',weather:'Coastal breeze',temp:81},
   {id:'glades',name:'Grassrivers',area:'WESTERN LEONIDA',time:'7:15 PM',weather:'Humid',temp:85},
-  {id:'storm',name:'Vice City at Dusk',area:'VICE CITY, LEONIDA',time:'9:04 PM',weather:'Thunderstorm',temp:74},
-  {id:'express',name:'Vice City Streets',area:'VICE CITY, LEONIDA',time:'10:27 PM',weather:'Light rain',temp:77},
+  {id:'storm',name:'Port Gellhorn',area:'LEONIDA GULF COAST',time:'7:55 PM',weather:'Partly cloudy',temp:76},
+  {id:'express',name:'Neon Fuel Stop',area:'VICE CITY, LEONIDA',time:'10:27 PM',weather:'Light rain',temp:77},
   {id:'midnight',name:'Midnight Cruise',area:'SOUTHERN COAST',time:'12:08 AM',weather:'Clear skies',temp:76},
 ]
 export type Track = {id:string; title:string; artist?:string; album?:string; station?:string; genre?:string; duration?:number; year?:number; artwork?:string; links?:string[]; file?:Blob; demo?:string; preview?:string; youtube?:string; youtubeUrl?:string; sourceCategory?:string; categories?:string[]; primaryStationId?:string; stationIds?:string[]; playlistIds?:string[]}
@@ -79,17 +79,22 @@ export const demos:Track[] = [
   ...demoStations.slice(1).map((s,i)=>({id:'demo-'+s.id,title:['Bay Frequency','Overpass','Coastal Pulse','Station Ident','Redline','Night Air'][i],artist:'Vice Drive Originals',station:s.id,genre:s.genre,duration:48,demo:'/media/'+s.id+'.mp3'}))
 ]
 export const idents:Track[]=demoStations.map(s=>({id:'ident-'+s.id,title:s.name+' Station ID',artist:'Vice Drive Originals',station:s.id,duration:6,demo:'/media/ident-'+s.id+'.mp3'}))
-export const defaults = {theme:'pink',neon:75,quality:'high',videoQuality:'1080p',brightness:100,saturation:105,blur:0,speed:1,rotation:45,rotate:true,crossfade:0.6,volume:.72,muted:false,low:0,mid:0,high:0,ambient:0,engine:0,rain:0,style:'waveform',intensity:80,reduced:false,grain:false,beat:true,static:false,dj:false,immersiveInfo:true,saver:30,shortcuts:true,mode:'standard',live:true}
+export const radioAds:Track[]=[
+  {id:'ad-heatwave-auto',title:'Heatwave Auto Spa',artist:'Fictional radio ad',duration:12.23,demo:'/media/ad-heatwave-auto.mp3'},
+  {id:'ad-night-shift-diner',title:'Night Shift Diner',artist:'Fictional radio ad',duration:14.79,demo:'/media/ad-night-shift-diner.mp3'},
+  {id:'ad-tide-line-towing',title:'Tide Line Towing',artist:'Fictional radio ad',duration:13.30,demo:'/media/ad-tide-line-towing.mp3'},
+]
+export const defaults = {theme:'pink',neon:75,quality:'high',videoQuality:'1080p',brightness:100,saturation:105,blur:0,speed:1,rotation:45,rotate:true,crossfade:0.6,volume:.72,muted:false,low:0,mid:0,high:0,ambient:0,engine:0,rain:0,style:'waveform',intensity:80,reduced:false,grain:false,beat:true,static:false,radioAds:true,dj:false,immersiveInfo:true,saver:30,shortcuts:true,mode:'standard',live:true}
 export type Settings = typeof defaults
 const rockstarMedia='https://www.rockstargames.com/VI/_next/static/media/'
 const sceneShots: Record<string,string> = {
-  ocean:'Vice_City_06.0_tdmr3u9w84x.jpg',
-  downtown:'Vice_City_10.0f1q-xa_4q8r2.jpg',
+  ocean:'Vice_City_24.0r9tor5-x.p75.jpg',
+  downtown:'Vice_City_27.0d2e~w_r93hmh.jpg',
   keys:'Leonida_Keys_01.0zgz7tveur6y8.jpg',
   beach:'Vice_City_05.0~r~o0jzpp4a-.jpg',
-  glades:'Grassrivers_03.14cuv-vg9orw4.jpg',
-  storm:'Vice_City_11.09paum3g942sc.jpg',
-  express:'Vice_City_09.0~ng.c8ack3fp.jpg',
+  glades:'Grassrivers_04.01ckpqbhxyz76.jpg',
+  storm:'Port_Gellhorn_06.13ghhmb440r6e.jpg',
+  express:'Vice_City_22.0--9jlb822n~g.jpg',
   midnight:'Vice_City_08.0bbg_xp4hqdvz.jpg',
 }
 

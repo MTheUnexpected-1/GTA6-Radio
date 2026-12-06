@@ -2,7 +2,7 @@ import { cleanPreferences } from './preferences'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { ChevronDown, ChevronLeft, ChevronRight, CloudLightning, CloudSun, Disc3, Expand, Heart, ListMusic, MapPin, Moon, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
-import { defaults,defaultStation,demos,idents,midnightFootage,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
+import { defaults,defaultStation,demos,idents,midnightFootage,poster,radioAds,scenes,stations,radioDial,sourceCollections,collectionIncludes,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
 import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './storage'
 import { AudioEngine,playable } from './audio'
 import { VideoPanel } from './VideoPanel'
@@ -66,6 +66,9 @@ export function App(){
   const [fullscreen,setFullscreen]=useState(false)
   const [engine]=useState(()=>new AudioEngine())
   const booted=useRef(false)
+  const adBreak=useRef<{next:Track}|undefined>(undefined)
+  const songsUntilAd=useRef(1)
+  const nextAd=useRef(0)
   const offset=useRef(0)
   const stationPositions=useRef(new Map<string,{id:string;offset:number}>())
   const transition=useRef(0)
@@ -85,7 +88,8 @@ export function App(){
   })),[catalogueTracks])
   const allTracks=useMemo(()=>[...catalogueTracks,...trackList],[catalogueTracks,trackList])
   const activeStation=radioDial.find(s=>s.id===station)??radioDial[0]
-  const track=allTracks.find(t=>t.id===trackId)??idents.find(t=>t.id===trackId)??demos[0]
+  const track=allTracks.find(t=>t.id===trackId)??radioAds.find(t=>t.id===trackId)??idents.find(t=>t.id===trackId)??demos[0]
+  const isAd=track.id.startsWith('ad-')
   const currentScene=scenes[scene]
   const reduced=preferenceReduced||settings.reduced
   const renderSettings=useMemo(()=>({...settings,reduced}),[settings,reduced])
@@ -185,31 +189,45 @@ export function App(){
     const token=++transition.current
     try{
       const started=await engine.play(t,at,settings,tuning)
-      if(!started||token!==transition.current)return
+      if(!started||token!==transition.current)return false
       const continuing=at>0&&t.id===trackId&&booted.current
-      if(!continuing)listening.current=t.id.startsWith('ident-')?undefined:{id:t.id,last:at,elapsed:0}
+      const musical=!t.id.startsWith('ident-')&&!t.id.startsWith('ad-')
+      if(!continuing)listening.current=musical?{id:t.id,last:at,elapsed:0}:undefined
       else if(listening.current)listening.current.last=at
       booted.current=true;offset.current=at;playback.current++
       setTrackId(t.id);setPosition(at);setDuration(t.duration??0);setPlaying(true)
-      if(!t.id.startsWith('ident-'))setHistory(old=>[t.id,...old.filter(id=>id!==t.id)].slice(0,150))
+      if(musical)setHistory(old=>[t.id,...old.filter(id=>id!==t.id)].slice(0,150))
+      return true
     }catch{
       if(token===transition.current){
         setPlaying(engine.playing)
         if(!quiet)setNotice(t.youtube?'YouTube could not load. Check your connection and try again.':t.preview?'This Apple Music preview is unavailable. Try another track.':'This audio file could not be played by the browser.')
       }
+      return false
     }
+  }
+  const finishAd=()=>{
+    const current=adBreak.current
+    if(!current)return
+    adBreak.current=undefined
+    void begin(current.next)
   }
   const tune=(id:string)=>{
     if(settings.live&&collectionIncludes(track,station)){
       if(id===station&&playing)return
       stationPositions.current.set(station,{id:track.id,offset:engine.media?.currentTime??0})
     }
+    adBreak.current=undefined
+    songsUntilAd.current=1
     setStation(id);setCatalogueStation(id);setTrackSource('streaming');setQueue([]);update({live:true})
     const list=available(id)
     const position=stationPositions.current.get(id)
     const resumed=list.find(t=>t.id===position?.id)
     const picked=resumed??list[shuffle?Math.floor(Math.random()*list.length):0]
-    if(picked)void begin(picked,resumed?position?.offset??0:0,true)
+    if(picked){
+      void begin(picked,resumed?position?.offset??0:0,true)
+      if(picked.youtube&&settings.radioAds)engine.prepareAdPlayback(radioAds[0].demo!)
+    }
     else {
       ++transition.current;engine.pause();setPlaying(false);setTrackId('');setPosition(0);setDuration(0)
       setQuery('');setCatalogueStation(id);setTrackSource('streaming');setPage('Tracks')
@@ -218,11 +236,13 @@ export function App(){
   const selectTrack=(id:string,list:string[] = [])=>{
     const picked=trackList.find(t=>t.id===id)
     if(!picked||!playable(picked))return
+    adBreak.current=undefined
     update({live:false});setQueue(list)
     if(picked.station&&stations.some(s=>s.id===picked.station))setStation(picked.station)
     void begin(picked)
   }
   const startStream=(selection:Track,list:Track[])=>{
+    adBreak.current=undefined
     setQueue(list.map(t=>t.id))
     const id=catalogueStation&&collectionIncludes(selection,catalogueStation)?catalogueStation:selection.primaryStationId??selection.stationIds?.[0]
     if(id!==undefined)setStation(id)
@@ -246,17 +266,27 @@ export function App(){
     return ()=>{cancelled=true}
   },[])
   const toggle=()=>{
-    if(engine.playing){++transition.current;offset.current=engine.media?.currentTime??0;engine.pause();setPlaying(false);return}
+    if(engine.playing){++transition.current;offset.current=engine.media?.currentTime??0;engine.pause();setPlaying(false);if(!isAd)adBreak.current=undefined;return}
+    if(isAd&&adBreak.current){
+      if(settings.live&&settings.radioAds)void begin(track,offset.current)
+      else finishAd()
+      return
+    }
     if(settings.live||!booted.current){
       const list=available(station)
       const current=list.find(t=>t.id===trackId)
       const next=current??list[shuffle?Math.floor(Math.random()*list.length):0]
-      if(next){update({live:true});void begin(next,current&&booted.current?offset.current:0);return}
+      if(next){
+        update({live:true});void begin(next,current&&booted.current?offset.current:0)
+        if(next.youtube&&settings.radioAds)engine.prepareAdPlayback(radioAds[0].demo!)
+        return
+      }
       if(settings.live){if(registry.length)tune(station);return}
     }
     void begin(track,booted.current?offset.current:0)
   }
   const skip=(direction:number,automatic=false)=>{
+    if(adBreak.current){if(isAd||!automatic)finishAd();return}
     const list=settings.live?available(station):queue.length?queue.flatMap(id=>allTracks.find(t=>t.id===id&&playable(t))??[]):trackList.filter(playable)
     if(!list.length)return
     const index=list.findIndex(t=>t.id===track.id)
@@ -264,9 +294,21 @@ export function App(){
     if(automatic&&repeat&&(!settings.live||track.preview)){void begin(track);return}
     const alternatives=list.filter(t=>t.id!==track.id)
     const next=shuffle&&alternatives.length?alternatives[Math.floor(Math.random()*alternatives.length)]:list[(index+direction+list.length)%list.length]
-    if(next)void begin(next)
+    if(!next)return
+    if(automatic&&settings.live&&settings.radioAds&&!track.id.startsWith('ident-')&&--songsUntilAd.current<=0){
+      songsUntilAd.current=3
+      const current={next}
+      adBreak.current=current
+      const ad=radioAds[nextAd.current++%radioAds.length]
+      void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
+      return
+    }
+    void begin(next)
   }
   engine.onEnd=()=>skip(1,true)
+  useEffect(()=>{
+    if(playing&&adBreak.current&&(!settings.radioAds||!settings.live))finishAd()
+  },[settings.radioAds,settings.live])
   useEffect(()=>{
     if(track.youtube||!playing||!settings.crossfade||settings.live||!duration||position<duration-settings.crossfade||position<1)return
     const signature=playback.current
@@ -366,8 +408,8 @@ export function App(){
       <div className="dock-label"><span><i/> {trackId&&track.youtube?'YOUTUBE RADIO':'CINEMATIC DRIVE'}</span><button onClick={()=>navTo('Stations')}><Radio size={12}/> {settings.live?'LIVE RADIO':'MUSIC PLAYER'}</button><button className="stream-shortcut" onClick={()=>{navTo('Tracks');setCatalogueStation('');setTrackSource('streaming')}}><Music2 size={12}/> STREAM TRACKS</button></div>
       <section className="player glass" aria-label="Music player">
         <PlayerArtwork key={JSON.stringify(artwork)} sources={artwork}/>
-        <div className="song"><span>{activeStation.name}</span><strong>{trackId?track.title:available(station).length?'Ready to tune':'Audio unavailable'}</strong><small>{trackId?(track.artist??'Unknown artist'):'Browse the station playlist'}{track.youtube?<> · <a href={track.youtubeUrl||`https://www.youtube.com/watch?v=${track.youtube}`} target="_blank" rel="noreferrer">YouTube</a></>:track.preview&&<> · {track.links?.[0]?<a href={track.links[0]} target="_blank" rel="noreferrer">Apple Music preview</a>:'Apple Music preview'}</>}</small></div>
-        <button className={'icon favourite '+(favourites.includes(track.id)?'accent':'')} aria-label="Favourite current track" aria-pressed={favourites.includes(track.id)} onClick={()=>heart(track.id)}><Heart size={21} fill={favourites.includes(track.id)?'currentColor':'none'}/></button>
+        <div className="song"><span>{isAd?'Commercial break':activeStation.name}</span><strong>{trackId?track.title:available(station).length?'Ready to tune':'Audio unavailable'}</strong><small>{trackId?(track.artist??'Unknown artist'):'Browse the station playlist'}{track.youtube?<> · <a href={track.youtubeUrl||`https://www.youtube.com/watch?v=${track.youtube}`} target="_blank" rel="noreferrer">YouTube</a></>:track.preview&&<> · {track.links?.[0]?<a href={track.links[0]} target="_blank" rel="noreferrer">Apple Music preview</a>:'Apple Music preview'}</>}</small></div>
+        <button className={'icon favourite '+(favourites.includes(track.id)?'accent':'')} disabled={isAd} aria-label="Favourite current track" aria-pressed={favourites.includes(track.id)} onClick={()=>heart(track.id)}><Heart size={21} fill={favourites.includes(track.id)?'currentColor':'none'}/></button>
         <div className="transport">
           <button className={'icon optional '+(shuffle?'accent':'')} aria-label="Shuffle" aria-pressed={shuffle} title="Shuffle radios and playlists" onClick={()=>setShuffle(!shuffle)}><Shuffle size={17}/></button>
           <button className="icon" aria-label="Previous track" onClick={()=>skip(-1)}><SkipBack size={21} fill="currentColor"/></button>

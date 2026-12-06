@@ -20,11 +20,11 @@ export const Cinema=memo(function Cinema({scene,video,settings,onError}:{scene:s
     media.addEventListener('change',update)
     return ()=>media.removeEventListener('change',update)
   },[])
-  const imageWidth=portrait||settings.quality==='low'?960:1920
+  const imageWidth=settings.quality==='low'?960:portrait?2560:3840
   return <div className={'cinema '+(settings.reduced?'reduced ':'')+(settings.quality==='low'?'economy':'')}
     style={{filter:`brightness(${settings.brightness}%) saturate(${settings.saturation}%) blur(${settings.blur}px)`}}>
     <div className={'backplate '+(scene==='ocean'?'ocean':'')}
-      style={{backgroundImage:`url(${poster(scene,imageWidth)})`}}/>
+      style={{backgroundImage:`url(${poster(scene,imageWidth)})`,backgroundPosition:portrait&&scene==='ocean'?'39% center':undefined}}/>
     {!settings.reduced&&video&&<SceneVideo key={video} source={video} speed={settings.speed}
       onError={()=>onError('The scene video could not play. Showing its image instead.')}/>}
     {settings.grain&&<div className="grain"/>}

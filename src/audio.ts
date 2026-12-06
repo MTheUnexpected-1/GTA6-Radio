@@ -67,6 +67,17 @@ export class AudioEngine {
     if(d.url)URL.revokeObjectURL(d.url)
     d.url=undefined
   }
+  prepareAdPlayback(source:string){
+    if(this.context||typeof AudioContext==='undefined')return
+    this.build()
+    const deck=this.decks[1]
+    deck.el.src=source
+    void this.context?.resume().catch(()=>{})
+    // Prime the silent deck in the same user gesture that starts the station.
+    void deck.el.play().then(()=>{
+      if(!deck.token)deck.el.pause()
+    }).catch(()=>{})
+  }
   async play(track:Track,offset:number,settings:Settings,tuning=false){
     if(track.youtube){
       this.pause()

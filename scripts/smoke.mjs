@@ -18,7 +18,7 @@ async function mockAudio(page){
   await page.route('https://audio-ssl.itunes.apple.com/**',route=>route.fulfill({status:200,contentType:'audio/mpeg',headers:{'access-control-allow-origin':'*'},body:sample}))
   await page.route('https://www.youtube.com/iframe_api',route=>route.fulfill({contentType:'text/javascript',body:`
     window.YT={Player:class {
-      constructor(host,{events}) {setTimeout(()=>events.onReady(),0)}
+      constructor(host,{events}) {window.finishRadioTrack=()=>events.onStateChange({data:0});setTimeout(()=>events.onReady(),0)}
       loadVideoById({startSeconds}) {this.position=startSeconds;this.started=performance.now()}
       pauseVideo() {this.position=this.getCurrentTime();this.started=undefined}
       setVolume(value) {window.testVolume=value}
@@ -52,6 +52,13 @@ try{
   await page.getByRole('checkbox',{name:'Mute',exact:true}).check()
   await page.waitForFunction(()=>window.testMuted===true)
   await page.getByRole('checkbox',{name:'Mute',exact:true}).uncheck()
+  await button('Close panel').click()
+  await page.evaluate(()=>window.finishRadioTrack())
+  await page.locator('.song').getByText('Commercial break',{exact:true}).waitFor()
+  await page.waitForFunction(()=>Number(document.querySelector('[aria-label="Track progress"]').value)>0)
+  await button('Settings').click()
+  await page.getByRole('checkbox',{name:'Radio ads',exact:true}).uncheck()
+  await page.locator('.song').getByText('Commercial break',{exact:true}).waitFor({state:'hidden'})
   await button('Close panel').click()
   await button('Auto Rotate').click()
   await button('Downtown Vice City').click()
@@ -105,6 +112,7 @@ try{
   await button('Favourites').click()
   await button('Play Local Test').waitFor()
   await button('Settings').click()
+  assert.equal(await page.getByRole('checkbox',{name:'Radio ads',exact:true}).isChecked(),false)
   await page.getByLabel('Display mode',{exact:true}).selectOption('immersive')
   await page.getByLabel('Theme',{exact:true}).selectOption('cyan')
   await button('Close panel').click()
