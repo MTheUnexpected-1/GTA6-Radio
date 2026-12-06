@@ -759,3 +759,117 @@ nav button[aria-current="page"],
 .account-device-list li { justify-content: flex-start; border-top: 1px solid #784f703d; padding-block: 10px; }
 .account-device-list li > div { min-width: 0; }
 .account-device-list .account-linked { display: inline; margin-inline-start: 8px; font-size: 13px; }
+
+.account-dialog.account-page {
+  --account-surface: #1d1529;
+  --account-edge: #44334f;
+  --account-accent: #ff9bd5;
+  grid-template-columns: 208px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 26px 28px;
+  padding: clamp(18px, 4vw, 54px) max(20px, calc((100% - 1216px) / 2));
+  background: radial-gradient(ellipse at 82% 0, #34203f 0, #171120 66%);
+}
+.account-page .account-heading {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  padding: 0 0 22px;
+  border-bottom: 1px solid var(--account-edge);
+}
+.account-page .account-heading > div { min-width: 0; }
+.account-page .account-heading h2 { font-size: clamp(24px, 3vw, 36px); letter-spacing: -.025em; }
+.account-avatar {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  color: var(--account-accent);
+  background: #3a2343;
+  border: 1px solid #745177;
+  border-radius: 15px;
+}
+.account-page .account-close { margin-left: auto; }
+.account-page .account-navigation {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  align-self: start;
+  gap: 5px;
+  padding: 8px;
+  background: #17101f;
+  border: 1px solid var(--account-edge);
+  border-radius: 14px;
+}
+.account-page .account-navigation button {
+  justify-content: flex-start;
+  min-height: 46px;
+  border-color: transparent;
+  background: transparent;
+  color: #e3d3e6;
+}
+.account-page .account-navigation button:hover { background: #35243c; }
+.account-page .account-navigation button[aria-current] {
+  background: #432743;
+  color: #fff;
+  border-color: #805279;
+}
+.account-page .account-navigation button[aria-current] svg { color: var(--account-accent); }
+.account-page .account-content {
+  align-self: start;
+  min-width: 0;
+  color: #f7eff8;
+}
+.account-page .account-card {
+  border-color: var(--account-edge);
+  background: var(--account-surface);
+  border-radius: 14px;
+  padding: clamp(16px, 2.4vw, 24px);
+}
+.account-page .account-profile form { max-width: 520px; }
+.account-page .account-profile h3:not(:first-child) { margin-top: 8px; }
+.account-page .account-signout { background: transparent; border-color: var(--account-edge); }
+.account-page .account-methods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.account-page .account-methods > h3, .account-page .account-methods > section:last-child { grid-column: 1 / -1; }
+.account-page .account-methods > section:last-child form { max-width: 540px; }
+.account-page :is(button,input,select):focus-visible { outline: 2px solid var(--account-accent); outline-offset: 2px; }
+.account-activity-layout { display: grid; grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr); align-items: start; gap: 16px; }
+.account-card-heading { display: flex; align-items: flex-start; gap: 11px; }
+.account-card-heading > span, .account-event-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: #34243d;
+  color: var(--account-accent);
+  border-radius: 10px;
+}
+.account-card-heading p { margin-top: 4px; font-size: 13px; line-height: 1.45; }
+.account-device-list { margin-top: 5px; }
+.account-device-list li { display: grid; padding: 13px; gap: 12px; background: #17111f; border: 1px solid var(--account-edge); border-radius: 11px; }
+.account-device-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.account-device-title svg { flex: none; color: #dec7e2; }
+.account-device-list .account-linked { padding: 2px 7px; margin-inline-start: auto; border-radius: 99px; background: #20372f; color: #c0f1d9; font-size: 11px; }
+.account-device-details { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; font-size: 13px; }
+.account-device-details dt { color: #c5b1cb; }
+.account-device-details dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.account-device-details small, .account-muted { color: #c5b1cb; }
+.account-timeline li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px 10px; padding: 10px 0; border-bottom: 1px solid var(--account-edge); font-size: 14px; }
+.account-timeline li:last-child { border-bottom: 0; }
+.account-timeline .account-event-icon { width: 29px; height: 29px; grid-row: span 2; }
+.account-timeline li > :last-child { grid-column: 2; font-size: 12px; }
+.account-timeline li p { font-size: 12px; }
+
+@media(max-width:1040px) {
+  .account-activity-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media(max-width:760px) {
+  .account-dialog.account-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 15px; padding: 16px; }
+  .account-page .account-heading { align-items: center; gap: 10px; padding-bottom: 14px; }
+  .account-avatar { width: 38px; height: 38px; border-radius: 11px; }
+  .account-page .account-heading p { font-size: 12px; }
+  .account-page .account-close { font-size: 12px; padding: 7px 9px; gap: 4px; }
+  .account-page .account-navigation { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-page .account-methods { grid-template-columns: minmax(0, 1fr); }
+}
