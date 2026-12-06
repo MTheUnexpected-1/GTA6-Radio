@@ -19,22 +19,40 @@ body{background:#100d16}main{max-width:1100px;background:#191123;border-radius:2
     <h1>Privacy Policy</h1>
     <p class="date">Effective December 6, 2026</p>
 
-    <section><h2>Data stored in your browser</h2>
-    <p>GTA VI Radio is available without an account. It stores preferences, favourites, playlists, listening history, play counts, and imported files and metadata in your browser’s IndexedDB. Most Played uses counts saved in this browser. If you sign in and choose to upload your cloud library, Supabase stores your favourite and playlist references with your account. Your imported music files stay in your browser. Clearing this site’s data in your browser removes the saved library and settings for this address.</p>
-
-    </section>
     <section>
-    <h2>Account security and worldwide statistics</h2>
-    <p>Supabase provides account sign-in and records session details such as browser information, IP addresses, and security changes. Account Activity shows these details to you after sign-in. Where available, Cloudflare estimates the current device’s country from its network. The worldwide chart uses public statistics for the YouTube videos linked in the catalogue.</p>
-  </section>
-    <section><h2>Embedded players and externally hosted images</h2>
-    <p>GTA VI Radio uses YouTube API Services to embed videos. When the embedded player, thumbnails, or other media load, your browser connects to the provider. The provider can receive technical information such as your IP address, browser details, and the requested media. YouTube’s player can also process playback interactions. See the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> and the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.</p>
-    <p>Apple Music serves any available previews under <a href="https://www.apple.com/legal/privacy/">Apple’s Privacy Policy</a>. Some station artwork is loaded from Rockstar Games, GTA VI Explorer, and Leonida Hub. Opening an external link takes you to a site with its own privacy practices.</p>
+      <h2>Browser storage and local files</h2>
+      <p>You can listen without an account. Your browser stores preferences, favourites, playlists, local listening history and play counts, and imported audio and metadata in IndexedDB. <strong>Tracks → Most played</strong> uses your local play counts. The site also uses browser storage for sign-in sessions, provider redirects, and interface preferences.</p>
+      <p>Clearing site data removes the local library and settings for that browser. Use <strong>Tracks → Local library → Export JSON</strong> to save catalogue metadata before clearing it. The export excludes the audio files.</p>
+    </section>
 
-    </section><section><h2>Hosting</h2>
-    <p>Render serves the website. Like other hosting providers, it can process request information such as IP addresses and requested URLs to deliver and protect the service. See <a href="https://render.com/privacy">Render’s Privacy Policy</a>.</p>
+    <section>
+      <h2>Accounts, sign-in providers, and email</h2>
+      <p><a href="https://supabase.com/privacy">Supabase</a> handles account authentication and stores your account identifier, sign-in email, optional display name, linked identity records, and security settings. If you choose Google, Discord, or GitHub sign-in, that provider handles its sign-in screen and shares the identity information needed to connect your account. Passwords, passkeys, and authenticator enrolment are managed through Supabase Auth.</p>
+      <p>Supabase and <a href="https://resend.com/legal/privacy-policy">Resend</a> process details needed to deliver account emails, including the recipient address and message content. These messages include confirmations, password resets, and security notifications about account changes.</p>
+    </section>
 
-    <p><a href="/terms.html">Terms of Service</a></p>
-  </section><p class="site-signoff">THE CITY NEVER STOPS. NEITHER SHOULD THE MUSIC.</p></main>
+    <section>
+      <h2>Device and security activity</h2>
+      <p>Supabase records session details such as sign-in and refresh times, browser information, IP addresses, and security events. <strong>Account → Activity</strong> displays signed-in sessions and available events from the past 30 days. The current network’s approximate country, when available, comes from Cloudflare’s network information.</p>
+      <p>This information helps you identify your sessions and investigate unexpected activity. Activity shows a 30-day view. That display window does not define how long service providers retain their own logs.</p>
+    </section>
+
+    <section>
+      <h2>Cloud library</h2>
+      <p>When you choose <strong>Upload to cloud</strong>, Supabase stores favourite track references and playlist names and track references with your account. <strong>Download and merge</strong> adds cloud entries to the local library. Imported audio, listening history, local play counts, and preferences stay on the device. Clearing your browser data does not erase the cloud library.</p>
+    </section>
+
+    <section>
+      <h2>YouTube, Apple Music, and external media</h2>
+      <p>GTA VI Radio uses YouTube API Services to present catalogue videos and their public view, like, and comment counts. The worldwide chart ranks the YouTube videos linked in the catalogue. It does not use your Radio account’s listening history.</p>
+      <p>When a player, preview, thumbnail, or other external asset loads, your browser connects to the provider. The provider may receive your IP address, browser details, and media requests and may process playback interactions. This includes YouTube, Apple Music, and sources listed in <a href="/credits.html">Credits &amp; Sources</a>.</p>
+      <p>See the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>, <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and <a href="https://www.apple.com/legal/privacy/">Apple Privacy Policy</a>. You can review access you have granted to connected apps in your <a href="https://security.google.com/settings/security/permissions">Google Account settings</a>.</p>
+    </section>
+
+    <section>
+      <h2>Hosting and requests about your data</h2>
+      <p><a href="https://render.com/privacy">Render</a> hosts the website and <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> helps deliver and protect it. These providers can process technical information such as IP addresses and requested URLs when serving the site.</p>
+      <p>Use <strong>Account → Security</strong> to manage your sign-in details, or use <strong>Account → Activity</strong> to sign out of all devices. To request access to or deletion of account or cloud library data, contact the <a href="https://github.com/MTheUnexpected-1">project maintainer</a> and ask for a private way to share the details. Keep passwords, verification codes, session IPs, and reset links out of public issues.</p>
+    </section><p class="site-signoff">THE CITY NEVER STOPS. NEITHER SHOULD THE MUSIC.</p></main>
 </body>
 </html>
