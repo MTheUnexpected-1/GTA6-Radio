@@ -500,8 +500,8 @@ export function App(){
     <Cinema scene={currentScene.id} video={getVideo(currentScene.id)} settings={renderSettings} onError={setNotice}/>
     <div className="vignette"/>
     <header className="topbar">
-      <button className="brand" aria-label="GTA VI Radio home" onClick={()=>navTo('Radio')}>
-        <span style={{display:"block",width:"clamp(86px,9vw,140px)",aspectRatio:"1",overflow:"hidden",borderRadius:18,position:"relative",background:"#09070e"}}><img className="brand-logo" src="/GTA%20VI%20Radio%20Logo.jpeg" alt="" style={{position:"absolute",inset:0,width:"100%",height:"100%",maxWidth:"none",maxHeight:"none",objectFit:"contain",clipPath:"none",borderRadius:0,transform:"scale(1.28)",mixBlendMode:"normal",margin:0,padding:0}}/></span>
+      <button className="brand" style={{background:"transparent",border:0,boxShadow:"none"}} aria-label="GTA VI Radio home" onClick={()=>navTo('Radio')}>
+        <span style={{display:"block",width:"clamp(86px,9vw,140px)",aspectRatio:"1",position:"relative",background:"transparent"}}><svg aria-hidden="true" width="0" height="0" style={{position:"absolute"}}><defs><filter id="logo-key" colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0.7 0.7 0.7 0 -0.12"/><feComponentTransfer><feFuncA type="linear" slope="2.5" intercept="0"/></feComponentTransfer></filter></defs></svg><img className="brand-logo" src="/GTA%20VI%20Radio%20Logo.jpeg" alt="" style={{position:"absolute",inset:0,width:"100%",height:"100%",maxWidth:"none",maxHeight:"none",objectFit:"contain",clipPath:"none",borderRadius:0,transform:"scale(1.28)",mixBlendMode:"normal",filter:"url(#logo-key)",margin:0,padding:0,background:"transparent"}}/></span>
       </button>
       <div className="top-controls">
         <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} aria-current={page===name?'page':undefined} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}</nav>
