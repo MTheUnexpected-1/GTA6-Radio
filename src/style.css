@@ -664,3 +664,6 @@ nav button[aria-current="page"],
  -webkit-tap-highlight-color:transparent;
 }
 .player .transport button.play svg{color:#fff!important;fill:#fff!important;stroke:#fff!important}
+
+/* Account and fullscreen occupy separate desktop grid columns. */
+@media(min-width:761px){.topbar .top-controls{grid-template-columns:minmax(0,1fr) minmax(100px,20%) 38px 38px!important;gap:10px!important}.topbar .top-controls>.top-tool{grid-row:1;min-width:0}.topbar .top-controls nav{grid-row:1}.topbar .top-controls .search{grid-row:1}}
