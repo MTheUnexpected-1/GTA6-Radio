@@ -499,7 +499,6 @@ export function App(){
     <header className="topbar">
       <button className="brand" aria-label="GTA VI Radio home" onClick={()=>navTo('Radio')}>
         <img className="brand-logo" src="/GTA%20VI%20Radio%20Logo.jpeg" alt=""/>
-        <span className="brand-name"><strong>GTA VI</strong><em>RADIO</em></span>
       </button>
       <div className="top-controls">
         <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} aria-current={page===name?'page':undefined} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}</nav>
