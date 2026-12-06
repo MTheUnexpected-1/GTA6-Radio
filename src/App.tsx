@@ -412,11 +412,11 @@ export function App(){
   },[position,track.id,playing,station,settings.live,settings.radioAds,isAd])
   const skip=(direction:number,automatic=false)=>{
     if(adBreak.current){if(isAd||!automatic)finishAd(automatic);return}
+    if(automatic&&repeat&&track.id===trackId&&playable(track)){void begin(track);return}
     const list=settings.live?available(station):queue.length?queue.flatMap(id=>allTracks.find(t=>t.id===id&&playable(t))??[]):trackList.filter(playable)
     if(!list.length)return
     const index=list.findIndex(t=>t.id===track.id)
     if(direction<0&&position>3&&!automatic){seek(0);return}
-    if(automatic&&repeat&&(!settings.live||track.preview)){void begin(track);return}
     const alternatives=list.filter(t=>t.id!==track.id)
     const windows:Record<string,number>={'afrobank-fm':28,'back-country-radio':18,'the-chamber-106-6':18,'circoloco-records-radio':11,'cocoteo-fm':23,'dirty-south-classics':25,'emotion-98-3':25,'flash-fm':64,'gloriana-blues-radio':19,'honey-fm':30,'kaleidoscope-fm':14,'leonida-jazz-radio':19,'la-ola':22,'stockyard-fm':25,'symphony-fm':10,'vcrr':30,'vice-city-fm':60,'v-rock':43}
     const experimental=automatic&&settings.live&&settings.experimentalRadio
@@ -642,7 +642,7 @@ export function App(){
           <button className="icon" aria-label="Previous track" onClick={()=>skip(-1)}><SkipBack size={21} fill="currentColor"/></button>
           <button className="play" style={{background:'linear-gradient(145deg,#e943a4,#a52470)',color:'#fff',border:'2px solid #ffc3e9',boxShadow:'0 0 18px #ff239c66',WebkitTapHighlightColor:'transparent',transition:'none'}} aria-label={playing?'Pause':'Play'} onClick={e=>{e.currentTarget.blur();toggle()}}>{playing?<Pause fill="currentColor" size={25}/>:<Play fill="currentColor" size={24}/>}</button>
           <button className="icon" aria-label="Next track" onClick={()=>skip(1)}><SkipForward size={21} fill="currentColor"/></button>
-          <button className={'icon optional '+(repeat?'accent':'')} aria-label="Repeat" aria-pressed={repeat} title="Repeat track in music player mode" onClick={()=>{setRepeat(!repeat);update({live:false})}}><Repeat size={18}/></button>
+          <button className={'icon optional '+(repeat?'accent':'')} aria-label="Repeat" aria-pressed={repeat} title="Repeat current track" onClick={()=>setRepeat(value=>!value)}><Repeat size={18}/></button>
         </div>
         <div className="volume"><button className="icon" aria-label={settings.muted?'Unmute':'Mute'} onClick={()=>update({muted:!settings.muted})}>{settings.muted||settings.volume===0?<VolumeX size={21}/>:<Volume2 size={21}/>}</button><input style={{'--fill':(settings.muted?0:settings.volume*100)+'%'} as CSSProperties} aria-label="Volume" type="range" min="0" max="1" step=".01" value={settings.muted?0:settings.volume} onChange={e=>update({volume:Number(e.target.value),muted:false})}/></div>
         <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen} onClick={()=>setVideoOpen(!videoOpen)}>Video {videoOpen?'▾':'▴'}</button>{isAd&&<button className="video-toggle" onClick={()=>finishAd(true)}>Skip ad</button>}<button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>

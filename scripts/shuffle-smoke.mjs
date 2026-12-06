@@ -13,7 +13,7 @@ try {
         setTimeout(()=>events.onReady(),0)
         window.finishTrack=()=>events.onStateChange({data:0})
       }
-      loadVideoById() {}
+      loadVideoById(track) {window.loadedTracks ??= [];window.loadedTracks.push(track)}
       pauseVideo() {}
       setVolume() {}
       mute() {}
@@ -38,6 +38,7 @@ try {
 
   assert.equal(await button('Shuffle').getAttribute('aria-pressed'),'true')
   await page.locator('.station').filter({hasText:'Kaleidoscope FM'}).click()
+  if(await button('Play').isVisible())await button('Play').click()
   await button('Pause').waitFor()
   const first = await title.textContent()
   const second = await nextTrack(()=>button('Next track').click())
@@ -52,6 +53,24 @@ try {
   await button('Next track').click()
   await waitForTitle(third)
   console.log('Shuffle history works across manual skips and automatic playback.')
+
+  const lastLoad = await page.evaluate(()=>({
+    count:window.loadedTracks.length,
+    id:window.loadedTracks.at(-1).videoId
+  }))
+  await button('Repeat').click()
+  assert.equal(await button('Repeat').getAttribute('aria-pressed'),'true')
+  await page.evaluate(()=>window.finishTrack())
+  await page.waitForFunction(({count,id})=>{
+    const loads=window.loadedTracks
+    return loads.length>count&&loads.at(-1).videoId===id&&loads.at(-1).startSeconds===0
+  },lastLoad)
+  await waitForTitle(third)
+  const fourth = await nextTrack(()=>button('Next track').click())
+  assert.equal(new Set([first,second,third,fourth]).size,4)
+  await button('Repeat').click()
+  await nextTrack(()=>page.evaluate(()=>window.finishTrack()))
+  console.log('Repeat restarts the current station track and preserves manual and automatic queue navigation.')
 } finally {
   await browser.close()
 }
