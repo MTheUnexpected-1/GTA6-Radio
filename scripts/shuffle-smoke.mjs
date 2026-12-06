@@ -10,6 +10,7 @@ try {
   const vaultRandom = (stations.findIndex(station=>station.id==='the-vault-radio')+.5)/stations.length
   await page.addInitScript(value=>{
     Math.random=()=>sessionStorage.getItem('test-vault-startup')?value:0
+    Object.defineProperty(navigator,'getAutoplayPolicy',{value:()=> 'disallowed'})
     const now=Date.now.bind(Date)
     window.broadcastAdvance=0
     Date.now=()=>now()+window.broadcastAdvance
@@ -48,9 +49,14 @@ try {
 
   const source = page.getByRole('link',{name:'Open this track in YouTube'})
   await source.waitFor()
+  await button('Listen live').click()
+  const onAir=page.getByText('On air',{exact:true})
+  await onAir.waitFor()
   await page.locator('.station').filter({hasText:'Kaleidoscope FM'}).click()
-  if(await button('Play').isVisible())await button('Play').click()
-  await button('Pause').waitFor()
+  await page.waitForFunction(()=>document.querySelector('.song span')?.textContent==='Kaleidoscope FM')
+  assert.equal(await button('Pause').count(),0)
+  await page.locator('body').press('Space')
+  assert.equal(await onAir.isVisible(),true)
   for(const name of ['Shuffle','Previous track','Next track','Repeat'])
     assert.equal(await button(name).count(),0)
   const progress=page.getByRole('slider',{name:'Track progress'})
@@ -69,7 +75,12 @@ try {
   await page.waitForFunction(()=>document.querySelector('.song span')?.textContent==='Kaleidoscope FM')
   assert.notEqual(await title.textContent(),broadcastTrack)
   assert.ok(await page.evaluate(()=>window.loadedTracks.at(-1).startSeconds)>0)
-  console.log('Live Radio advances while tuned elsewhere and hides queue controls.')
+  await button('Mute').click()
+  await nextTrack(()=>page.evaluate(()=>window.finishTrack()))
+  assert.equal(await onAir.isVisible(),true)
+  await button('Unmute').click()
+  assert.equal(await onAir.isVisible(),true)
+  console.log('Live Radio advances while tuned elsewhere or muted, without pause or queue controls.')
 
   await button('Music Player').click()
   assert.equal(await button('Shuffle').getAttribute('aria-pressed'),'true')

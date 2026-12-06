@@ -49,7 +49,7 @@ Tune into your favourite station, cruise through cinematic scenes and discover t
 | DJ recordings and jingles | Favourites and listening history |
 | Automatic rotation without seeking or skipping | Local audio imports and playlists |
 
-Live Radio tracks each station against the session clock, including while you listen to another station. It estimates track lengths until they are available from playback.
+Live Radio tracks each station against the session clock, including while you listen to another station. Use Mute to silence the radio while the broadcast continues. It estimates track lengths until they are available from playback.
 
 - **Cinematic experience:** independent scene rotation, neon themes, and display settings.
 - **Streaming:** YouTube music and commercial chapters, plus optional external radio recordings.

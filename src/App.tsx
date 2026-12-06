@@ -378,8 +378,11 @@ export function App(){
     return ()=>{cancelled=true}
   },[])
   const toggle=()=>{
-    if(engine.playing){rememberBroadcast(true);++transition.current;offset.current=engine.media?.currentTime??0;engine.pause();setPlaying(false);if(!isAd)adBreak.current=undefined;return}
-    if(settings.live){tune(station);return}
+    if(settings.live){
+      if(!engine.playing)tune(station)
+      return
+    }
+    if(engine.playing){++transition.current;offset.current=engine.media?.currentTime??0;engine.pause();setPlaying(false);if(!isAd)adBreak.current=undefined;return}
     if(!booted.current){
       const list=available(station)
       const current=list.find(t=>t.id===trackId)
@@ -547,7 +550,7 @@ export function App(){
     const key=(e:KeyboardEvent)=>{
       if(e.key==='Escape'){if(page==='Radio'&&(settings.mode==='immersive'||settings.mode==='cruise'))update({mode:'standard'});setPage('Radio');return}
       if(!settings.shortcuts||e.ctrlKey||e.metaKey||e.altKey||(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,button')))return
-      if(e.code==='Space'){e.preventDefault();toggle()}
+      if(e.code==='Space'&&(!settings.live||!playing)){e.preventDefault();toggle()}
       if(e.key.toLowerCase()==='m')update({muted:!settings.muted})
       if(e.key.toLowerCase()==='f')full()
       if(e.key==='/'){e.preventDefault();search.current?.focus()}
@@ -674,7 +677,10 @@ export function App(){
         <div className="transport">
           {!settings.live&&<button className={'icon optional '+(shuffle?'accent':'')} aria-label="Shuffle" aria-pressed={shuffle} title="Shuffle playback queue" onClick={()=>{shuffleQueue.current=undefined;setShuffle(!shuffle)}}><Shuffle size={17}/></button>}
           {!settings.live&&<button className="icon" aria-label="Previous track" onClick={()=>skip(-1)}><SkipBack size={21} fill="currentColor"/></button>}
-          <button className="play" aria-label={playing?'Pause':'Play'} onClick={e=>{e.currentTarget.blur();toggle()}}>{playing?<Pause fill="currentColor" size={25}/>:<Play fill="currentColor" size={24}/>}</button>
+          {settings.live?(
+            playing?<span className="live-status"><span aria-hidden="true"/>On air</span>
+              :<button className="listen-live" onClick={toggle}><Play size={16} fill="currentColor"/>Listen live</button>
+          ):<button className="play" aria-label={playing?'Pause':'Play'} onClick={e=>{e.currentTarget.blur();toggle()}}>{playing?<Pause fill="currentColor" size={25}/>:<Play fill="currentColor" size={24}/>}</button>}
           {!settings.live&&<button className="icon" aria-label="Next track" onClick={()=>skip(1)}><SkipForward size={21} fill="currentColor"/></button>}
           {!settings.live&&<button className={'icon optional '+(repeat?'accent':'')} aria-label="Repeat" aria-pressed={repeat} title="Repeat current track" onClick={()=>setRepeat(value=>!value)}><Repeat size={18}/></button>}
         </div>

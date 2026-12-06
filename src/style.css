@@ -552,6 +552,11 @@ nav button[aria-current="page"],
 .listening-modes button{min-height:44px;padding:6px 16px;border-radius:8px;color:#ddd4e4;font-size:14px}
 .listening-modes button[aria-pressed="true"]{background:#40324c;color:#fff}
 
+.live-player .transport{justify-content:center}
+.live-player .listen-live,.live-player .live-status{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;font-size:14px;font-weight:600}
+.live-player .listen-live{min-height:44px;padding:0 14px;border-radius:10px;background:#a52470;border:1px solid #ffc3e9;color:#fff}
+.live-player .live-status{color:#ffceeb}
+.live-player .live-status>span{width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .live-player .progress input:disabled{opacity:.8;cursor:default}
 
  /* Phone-first radio: one now-playing surface, compact controls, full-bleed scenery. */
