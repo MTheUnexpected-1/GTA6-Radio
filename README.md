@@ -1,4 +1,4 @@
-# Leonida Airwaves
+# GTA VI Radio
 
 An unofficial GTA VI-inspired cinematic radio app. React, TypeScript and Vite run the experience locally. Tailwind CSS supplies the styling foundation, with custom cinematic styling, Framer Motion and Lucide icons. Preferences and local audio are stored in IndexedDB under the current browser origin.
 

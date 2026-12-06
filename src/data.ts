@@ -74,11 +74,11 @@ export type Track = {id:string; title:string; artist?:string; album?:string; sta
 export type Asset = {id:string; kind:'video'|'art'|'logo'; target:string; file:Blob; name:string; quality?:string}
 export type Playlist = {id:string; name:string; tracks:string[]}
 export const demos:Track[] = [
-  {id:'demo-vice',title:'Neon Afterglow',artist:'Leonida Airwaves Originals',album:'Night Signals',genre:'Synthwave',station:'vice',duration:48,demo:'/media/vice.mp3'},
-  {id:'demo-coast',title:'Last Light on the Coast',artist:'Leonida Airwaves Originals',album:'Night Signals',genre:'Synthwave',station:'vice',duration:48,demo:'/media/coast.mp3'},
-  ...demoStations.slice(1).map((s,i)=>({id:'demo-'+s.id,title:['Bay Frequency','Overpass','Coastal Pulse','Station Ident','Redline','Night Air'][i],artist:'Leonida Airwaves Originals',station:s.id,genre:s.genre,duration:48,demo:'/media/'+s.id+'.mp3'}))
+  {id:'demo-vice',title:'Neon Afterglow',artist:'GTA VI Radio Originals',album:'Night Signals',genre:'Synthwave',station:'vice',duration:48,demo:'/media/vice.mp3'},
+  {id:'demo-coast',title:'Last Light on the Coast',artist:'GTA VI Radio Originals',album:'Night Signals',genre:'Synthwave',station:'vice',duration:48,demo:'/media/coast.mp3'},
+  ...demoStations.slice(1).map((s,i)=>({id:'demo-'+s.id,title:['Bay Frequency','Overpass','Coastal Pulse','Station Ident','Redline','Night Air'][i],artist:'GTA VI Radio Originals',station:s.id,genre:s.genre,duration:48,demo:'/media/'+s.id+'.mp3'}))
 ]
-export const idents:Track[]=demoStations.map(s=>({id:'ident-'+s.id,title:s.name+' Station ID',artist:'Leonida Airwaves Originals',station:s.id,duration:6,demo:'/media/ident-'+s.id+'.mp3'}))
+export const idents:Track[]=demoStations.map(s=>({id:'ident-'+s.id,title:s.name+' Station ID',artist:'GTA VI Radio Originals',station:s.id,duration:6,demo:'/media/ident-'+s.id+'.mp3'}))
 export const defaults = {theme:'pink',neon:75,quality:'high',videoQuality:'1080p',brightness:100,saturation:105,blur:0,speed:1,rotation:45,rotate:true,crossfade:0.6,volume:.72,muted:false,low:0,mid:0,high:0,ambient:0,engine:0,rain:0,style:'waveform',intensity:80,reduced:false,grain:false,beat:true,static:false,radioAds:true,backgroundAudio:false,dj:false,immersiveInfo:true,saver:30,shortcuts:true,mode:'standard',live:true}
 export type Settings = typeof defaults
 const rockstarMedia='https://www.rockstargames.com/VI/_next/static/media/'

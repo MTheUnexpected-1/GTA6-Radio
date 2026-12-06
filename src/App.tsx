@@ -402,7 +402,7 @@ export function App(){
     <Cinema scene={currentScene.id} video={getVideo(currentScene.id)} settings={renderSettings} onError={setNotice}/>
     <div className="vignette"/>
     <header className="topbar">
-      <button className="brand" aria-label="Leonida Airwaves home" onClick={()=>navTo('Radio')}><span>LEONIDA</span><em>AIRWAVES</em></button>
+      <button className="brand" aria-label="GTA VI Radio home" onClick={()=>navTo('Radio')}><span>GTA VI</span><em>RADIO</em></button>
       <div className="top-controls">
         <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} aria-current={page===name?'page':undefined} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}</nav>
         <label className="search"><Search size={15}/><input ref={search} aria-label="Search songs, artists or stations" placeholder="Search songs, artists or stations…" value={query} onChange={e=>{setQuery(e.target.value);setPage('Tracks');setPlaylist(undefined)}} onKeyDown={e=>{if(e.key==='Enter')setPage('Tracks')}}/><kbd>/</kbd></label>
