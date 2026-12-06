@@ -700,3 +700,54 @@ nav button[aria-current="page"],
 .account-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .account-secret { overflow-wrap: anywhere; }
 .top-tool[aria-label="Account"], .top-tool[aria-label="Sign in"] { flex-shrink: 0; }
+
+.account-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
+.account-heading h2 { font-size: clamp(22px, 4vw, 32px); line-height: 1.15; }
+.account-heading p { color: #dcc5d7; margin-top: 6px; }
+.account-dialog .account-close { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 8px; }
+.account-dialog.account-page {
+  box-sizing: border-box;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  padding: clamp(20px, 5vw, 56px) max(20px, calc((100% - 1060px) / 2));
+  background: radial-gradient(ellipse at top right, #39203e, #191126 65%);
+  align-content: start;
+  gap: 20px;
+}
+.account-page .account-close { border: 1px solid #79536f; font-size: 14px; padding: 10px 12px; }
+.account-navigation { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-navigation button, .account-setup button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.account-navigation button[aria-current] { background: #592747; border-color: #f28ccf; }
+.account-dialog .account-content { gap: 16px; }
+.account-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: clamp(16px, 3vw, 25px);
+  background: #21182e;
+  border: 1px solid #724c6c;
+  border-radius: 16px;
+}
+.account-card h3 { margin: 0; font-size: 19px; }
+.account-card p { color: #dcc5d7; }
+.account-card input { width: 100%; box-sizing: border-box; }
+.account-card button, .account-signout { justify-self: start; }
+.account-dialog .account-primary { background: #663051; border-color: #ed88c9; }
+.account-setup, .account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-provider { padding: 10px 0; border-top: 1px solid #784f703d; }
+.account-linked { display: flex; align-items: center; gap: 6px; color: #b4ead4; }
+.account-feedback { padding: 10px 14px; border: 1px solid #79536f; border-radius: 10px; }
+.account-activity { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.account-activity li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.account-activity time { color: #dcc5d7; }
+.panel > header { margin-inline: -24px; padding-inline: 24px; }
+@media(max-width:760px) {
+  .panel > header { margin-inline: -12px; padding-inline: 12px; }
+  .account-navigation button { flex: 1 1 calc(50% - 8px); }
+  .account-page .account-heading { align-items: flex-start; }
+}

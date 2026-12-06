@@ -1,18 +1,32 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { UserRound } from 'lucide-react'
+import { ArrowLeft, Check, Cloud, KeyRound, Link2, Shield, UserRound, X } from 'lucide-react'
 import type { Factor, PasskeyListItem } from '@supabase/supabase-js'
 import { productionOrigin, result, supabase, type AccountSession } from './auth'
 
 const auth = supabase.auth
+const providers = { google: 'Google', discord: 'Discord', github: 'GitHub' } as const
+type Provider = keyof typeof providers
+const providerIds = Object.keys(providers) as Provider[]
+const linkReturnKey = 'radio-account-link-return'
+const sections = [
+  { id: 'profile', label: 'Profile', icon: UserRound },
+  { id: 'connections', label: 'Sign-in methods', icon: Link2 },
+  { id: 'security', label: 'Security', icon: Shield },
+  { id: 'cloud', label: 'Cloud library', icon: Cloud },
+] as const
 
 export function AccountControl({ onSync }: {
   onSync: (session: AccountSession, action: 'save' | 'restore') => Promise<string>
 }) {
   const [session, setSession] = useState<AccountSession | null>(null)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => !!sessionStorage.getItem(linkReturnKey))
+  const [section, setSection] = useState<(typeof sections)[number]['id']>(
+    () => sessionStorage.getItem(linkReturnKey) ? 'connections' : 'profile',
+  )
   const dialog = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
+  const [authReady, setAuthReady] = useState(false)
   const [checked, setChecked] = useState(false)
   const [assuranceFailed, setAssuranceFailed] = useState(false)
   const [verified, setVerified] = useState(false)
@@ -23,7 +37,7 @@ export function AccountControl({ onSync }: {
   const [code, setCode] = useState('')
   const [factorId, setFactorId] = useState('')
   const [factors, setFactors] = useState<Factor[]>([])
-  const [passkeys, setPasskeys] = useState<PasskeyListItem[]>([])
+  const [passkeys, setPasskeys] = useState<PasskeyListItem[] | null>(null)
   const [setup, setSetup] = useState<{ id: string; qr: string; secret: string }>()
   const [notifications, setNotifications] = useState<{ id: number; event: string; created_at: string }[]>([])
   const [notificationError, setNotificationError] = useState(false)
@@ -34,6 +48,7 @@ export function AccountControl({ onSync }: {
   useEffect(() => {
     const { data: { subscription } } = auth.onAuthStateChange((event, next) => {
       setSession(next)
+      setAuthReady(true)
       if (event === 'PASSWORD_RECOVERY') {
         setRecovery(true)
         setOpen(true)
@@ -42,12 +57,25 @@ export function AccountControl({ onSync }: {
     return () => subscription.unsubscribe()
   }, [])
 
+  useEffect(() => {
+    if (!authReady || !checked) return
+    const pending = sessionStorage.getItem(linkReturnKey)
+    if (!pending) return
+    sessionStorage.removeItem(linkReturnKey)
+    const [expectedUser, provider] = pending.split(':') as [string, Provider]
+    if (session?.user.id === expectedUser && session.user.identities?.some(identity => identity.provider === provider)) {
+      setMessage(`${providers[provider]} linked to your account.`)
+    } else {
+      setError('The sign-in method could not be linked. Check whether you completed approval with the provider.')
+    }
+  }, [authReady, checked, session])
+
   const accountId = session?.user.id
   useEffect(() => {
     setName(session?.user.user_metadata.full_name ?? session?.user.user_metadata.name ?? '')
     setCode('')
     setSetup(undefined)
-    setPasskeys([])
+    setPasskeys(null)
     setNotifications([])
     setFactorId('')
   }, [accountId])
@@ -58,7 +86,7 @@ export function AccountControl({ onSync }: {
     setAssuranceFailed(false)
     setVerified(false)
     if (!session) {
-      setChecked(true)
+      setChecked(authReady)
       return
     }
     void (async () => {
@@ -79,7 +107,7 @@ export function AccountControl({ onSync }: {
       }
     })()
     return () => { current = false }
-  }, [session?.access_token])
+  }, [authReady, session?.access_token])
 
   useEffect(() => {
     if (!open || !accountId || !checked) return
@@ -129,6 +157,29 @@ export function AccountControl({ onSync }: {
 
   const redirectTo = location.origin + '/'
   const selectedFactor = factorId || factors[0]?.id
+  const accountPage = !!session && checked && verified && !recovery
+  const linkedProviders = new Set(session?.user.identities?.map(identity => identity.provider) ?? session?.user.app_metadata.providers)
+  const openSection = (target: typeof section) => {
+    setSection(target)
+    dialog.current?.scrollTo({ top: 0 })
+  }
+  const link = (provider: Provider) => run(async () => {
+    if (!session || !verified || linkedProviders.has(provider)) return
+    const { data, error } = await auth.linkIdentity({
+      provider,
+      options: { redirectTo, skipBrowserRedirect: true },
+    })
+    if (error?.code === 'manual_linking_disabled') {
+      throw new Error('Account linking is disabled for this site. Enable manual linking in the Supabase Auth settings.')
+    }
+    if (error?.code === 'identity_already_exists') {
+      throw new Error('This provider account is already linked to another account.')
+    }
+    if (error) throw error
+    if (!data.url) throw new Error('The provider did not return an authorization URL.')
+    sessionStorage.setItem(linkReturnKey, `${session.user.id}:${provider}`)
+    location.assign(data.url)
+  })
   const accountName = session?.user.user_metadata.full_name || session?.user.user_metadata.name || session?.user.email
   const verify = (id: string) => run(async () => {
     result(await auth.mfa.challengeAndVerify({ factorId: id, code }))
@@ -139,15 +190,28 @@ export function AccountControl({ onSync }: {
 
   return <>
     <button className="icon top-tool" title={accountName || 'Sign in'} aria-label={session ? 'Account' : 'Sign in'} onClick={() => setOpen(true)}><UserRound size={18}/></button>
-    {open && createPortal(<dialog ref={dialog} className="account-dialog" aria-labelledby="account-title"
+    {open && createPortal(<dialog ref={dialog} className={`account-dialog${accountPage ? ' account-page' : ''}`} aria-labelledby="account-title"
       onCancel={event => { event.preventDefault(); setOpen(false) }}
       onClick={event => { if (event.target === event.currentTarget) {
         const bounds = event.currentTarget.getBoundingClientRect()
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) setOpen(false)
       } }}>
-        <button className="account-close" aria-label="Close account" onClick={() => setOpen(false)} autoFocus>×</button>
-        <h2 id="account-title">{session ? 'Your account' : 'Welcome to GTA VI Radio'}</h2>
-        <fieldset disabled={busy || !checked}>
+        <header className="account-heading">
+          <div>
+            <h2 id="account-title">{accountPage ? 'Your account' : session ? 'Verify your account' : 'Welcome to GTA VI Radio'}</h2>
+            {accountPage && <p>{session.user.email}</p>}
+          </div>
+          <button className="account-close" aria-label={accountPage ? 'Back to radio' : 'Close account'} onClick={() => setOpen(false)} autoFocus>
+            {accountPage ? <><ArrowLeft size={16}/> Back to radio</> : <X size={20}/>}
+          </button>
+        </header>
+        {accountPage && <nav className="account-navigation" aria-label="Account sections">
+          {sections.map(({ id, label, icon: Icon }) => <button key={id} aria-current={section === id ? 'page' : undefined} onClick={() => openSection(id)}><Icon size={18}/>{label}</button>)}
+        </nav>}
+        {busy && <p className="account-feedback" role="status">Working…</p>}
+        {message && <p className="account-feedback" role="status">{message}</p>}
+        {error && <p className="account-feedback" role="alert">{error}</p>}
+        <fieldset className={accountPage ? 'account-content' : undefined} disabled={busy || !checked}>
           {session && !checked && <p role="status">Checking session…</p>}
           {session && checked && !verified && !assuranceFailed && <>
             <p>Enter a code from your authenticator to finish signing in.</p>
@@ -158,31 +222,56 @@ export function AccountControl({ onSync }: {
             <button disabled={!selectedFactor || !/^\d{6}$/.test(code)} onClick={() => selectedFactor && void verify(selectedFactor)}>Verify code</button>
           </>}
           {session && checked && verified && <>
-            <p>{session.user.email}</p>
-            {!recovery && <>
-              <label>Display name<input value={name} onChange={event => setName(event.target.value)}/></label>
-              <button onClick={() => void run(async () => {
-                result(await auth.updateUser({ data: { full_name: name.trim() } }))
-                setMessage('Profile updated.')
-              })}>Save profile</button>
-            </>}
+            {accountPage && section === 'profile' && <section className="account-card">
+              <h3>Profile</h3>
+              <form onSubmit={event => {
+                event.preventDefault()
+                void run(async () => {
+                  result(await auth.updateUser({ data: { full_name: name.trim() } }))
+                  setMessage('Profile updated.')
+                })
+              }}>
+                <label>Display name<input value={name} onChange={event => setName(event.target.value)} /></label>
+                <button className="account-primary">Save profile</button>
+              </form>
+              <h3>Finish setting up your account</h3>
+              <div className="account-setup">
+                {providerIds.some(provider => !linkedProviders.has(provider)) && <button onClick={() => openSection('connections')}><Link2 size={18}/> Link another sign-in method</button>}
+                {passkeys?.length === 0 && <button onClick={() => openSection('security')}><KeyRound size={18}/> Set up a passkey</button>}
+                {factors.length === 0 && <button onClick={() => openSection('security')}><Shield size={18}/> Set up two-factor authentication</button>}
+                <button onClick={() => openSection('cloud')}><Cloud size={18}/> Sync favourites and playlists</button>
+              </div>
+            </section>}
+            {accountPage && section === 'connections' && <section className="account-card">
+              <h3>Connected accounts</h3>
+              <p>Link another provider to sign in to this account with it.</p>
+              {providerIds.map(provider => <div className="account-row account-provider" key={provider}>
+                <strong>{providers[provider]}</strong>
+                {linkedProviders.has(provider)
+                  ? <span className="account-linked"><Check size={16}/> Connected</span>
+                  : <button onClick={() => void link(provider)}>Link {providers[provider]}</button>}
+              </div>)}
+            </section>}
+            {(recovery || section === 'connections') && <section className="account-card">
+              {!recovery && <><h3>Email and password</h3><p>Set a password to sign in with {session.user.email || 'your email address'}.</p></>}
             <label>{recovery ? 'Choose a new password' : 'New password'}<input type="password" autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)}/></label>
             <button disabled={password.length < 8} onClick={() => void run(async () => {
               result(await auth.updateUser({ password }))
               setPassword('')
               setRecovery(false)
               setMessage('Password updated.')
-            })}>Update password</button>
-            {!recovery && <>
-              <h3>Cloud synchronization</h3>
+            })}>{recovery ? 'Update password' : 'Save password'}</button>
+            </section>}
+            {accountPage && section === 'cloud' && <section className="account-card">
+              <h3>Cloud library</h3>
               <p>Transfer your favourites and playlists between devices using your account.</p>
-              <button onClick={() => void run(async () => setMessage(await onSync(session, 'save')))}>Upload to cloud</button>
-              <button onClick={() => void run(async () => setMessage(await onSync(session, 'restore')))}>Download and merge from cloud</button>
-              <h3>Security notifications</h3>
-              {notificationError ? <p>Security notifications are temporarily unavailable.</p>
-                : notifications.length ? <ul>{notifications.map(notification => <li key={notification.id}>
-                  {notification.event} · <time dateTime={notification.created_at}>{new Date(notification.created_at).toLocaleString()}</time>
-                </li>)}</ul> : <p>No recent account security changes.</p>}
+              <div className="account-actions">
+                <button className="account-primary" onClick={() => void run(async () => setMessage(await onSync(session, 'save')))}>Upload to cloud</button>
+                <button onClick={() => void run(async () => setMessage(await onSync(session, 'restore')))}>Download and merge</button>
+              </div>
+            </section>}
+            {accountPage && section === 'security' && <>
+              <section className="account-card">
               <h3>Passkeys</h3>
               {passkeyAvailable ? <>
                 <button onClick={() => void run(async () => {
@@ -190,15 +279,17 @@ export function AccountControl({ onSync }: {
                   setPasskeys(result(await auth.passkey.list()))
                   setMessage('Passkey added.')
                 })}>Add passkey</button>
-                {passkeys.map(key => <div className="account-row" key={key.id}>
+                {passkeys?.map(key => <div className="account-row" key={key.id}>
                   <span>{key.friendly_name || 'Passkey'} · {new Date(key.created_at).toLocaleDateString()}</span>
                   <button aria-label={`Remove ${key.friendly_name || 'passkey'}`} onClick={() => void run(async () => {
                     result(await auth.passkey.delete({ passkeyId: key.id }))
-                    setPasskeys(previous => previous.filter(item => item.id !== key.id))
+                    setPasskeys(previous => previous?.filter(item => item.id !== key.id) ?? null)
                     setMessage('Passkey removed.')
                   })}>Remove</button>
                 </div>)}
               </> : <p>Passkeys are available on the live site in a supported browser.</p>}
+              </section>
+              <section className="account-card">
               <h3>Two-factor authentication</h3>
               {factors.map(factor => <div className="account-row" key={factor.id}>
                 <span>{factor.friendly_name || 'Authenticator'}</span>
@@ -223,9 +314,17 @@ export function AccountControl({ onSync }: {
                 const factor = result(await auth.mfa.enroll({ factorType: 'totp' }))
                 setSetup({ id: factor.id, qr: factor.totp.qr_code, secret: factor.totp.secret })
               })}>Add authenticator</button>}
+              </section>
+              <section className="account-card">
+                <h3>Security notifications</h3>
+                {notificationError ? <p>Security notifications are temporarily unavailable.</p>
+                  : notifications.length ? <ul className="account-activity">{notifications.map(notification => <li key={notification.id}>
+                    <strong>{notification.event}</strong><time dateTime={notification.created_at}>{new Date(notification.created_at).toLocaleString()}</time>
+                  </li>)}</ul> : <p>No recent account security changes.</p>}
+              </section>
             </>}
           </>}
-          {session ? <button onClick={() => void run(async () => {
+          {session ? <button className="account-signout" onClick={() => void run(async () => {
             result(await auth.signOut({ scope: 'local' }))
             setRecovery(false)
             setPassword('')
@@ -254,17 +353,14 @@ export function AccountControl({ onSync }: {
               result(await auth.signInWithPasskey())
               setPassword('')
             })}>Sign in with a passkey</button>}
-            {(['google', 'discord', 'github'] as const).map(provider =>
+            {providerIds.map(provider =>
               <button key={provider} onClick={() => void run(async () => {
                 result(await auth.signInWithOAuth({ provider, options: { redirectTo } }))
-              })}>Continue with {{ google: 'Google', discord: 'Discord', github: 'GitHub' }[provider]}</button>
+              })}>Continue with {providers[provider]}</button>
             )}
             <button onClick={() => setOpen(false)}>Continue as guest</button>
           </>}
         </fieldset>
-        {busy && <p role="status">Working…</p>}
-        {message && <p role="status">{message}</p>}
-        {error && <p role="alert">{error}</p>}
     </dialog>, document.body)}
   </>
 }
