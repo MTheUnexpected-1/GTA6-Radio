@@ -1,77 +1,214 @@
-# GTA VI Radio
+<div align="center">
 
-An unofficial GTA VI-inspired cinematic radio app. React, TypeScript and Vite run the experience locally. Tailwind CSS supplies the styling foundation, with custom cinematic styling, Framer Motion and Lucide icons. Preferences and local audio are stored in IndexedDB under the current browser origin.
+<img src="docs/readme-banner.svg" alt="GTA VI Radio — Tune in. Drive out." width="100%">
 
-## Start
+[![Listen now](https://img.shields.io/badge/▶_LISTEN_NOW-radio.gtaviservice.com-ff438f?style=for-the-badge)](https://radio.gtaviservice.com)
+[![GitHub stars](https://img.shields.io/github/stars/MTheUnexpected-1/GTA6-Radio?style=for-the-badge&color=ff966b)](https://github.com/MTheUnexpected-1/GTA6-Radio/stargazers)
+[![Issues](https://img.shields.io/github/issues/MTheUnexpected-1/GTA6-Radio?style=for-the-badge&color=9b62d4)](https://github.com/MTheUnexpected-1/GTA6-Radio/issues)
+
+**The streets of Leonida. The sound of Vice City. Wherever you are.**
+
+An unofficial, browser-based cinematic radio experience inspired by Grand Theft Auto VI.
+
+[Explore the radio](https://radio.gtaviservice.com) · [Listening guide](https://radio.gtaviservice.com/listening.html) · [Credits](https://radio.gtaviservice.com/credits.html)
+
+</div>
+
+---
+
+## 🌴 Welcome to Leonida
+
+Tune into your favourite station, cruise through cinematic scenes and discover the soundtrack in a neon-soaked interface. No game installation is required to use the radio website.
+
+<div align="center">
+
+| 🎵 Music catalogue | 📻 Station dial | 📢 Commercials | 🌇 Cinematic scenes |
+| :---: | :---: | :---: | :---: |
+| **801 tracks** | **22 station IDs** | **215 spots / 170 chapters** | **8 locations** |
+
+</div>
+
+*Catalogue figures describe the supplied project data, not a guarantee that every external recording is playable.*
+
+## 📡 On the air
+
+| Live Radio | Music Player |
+| --- | --- |
+| Station-based queues and automatic progression | Play individual tracks and custom queues |
+| Weighted commercial breaks | Shuffle and repeat |
+| DJ recordings and jingles | Favourites and listening history |
+| Station-specific repeat protection | Local audio imports and playlists |
+
+- **Cinematic experience:** independent scene rotation, neon themes, immersive and cruise modes.
+- **Streaming:** YouTube music and commercial chapters, plus optional external radio recordings.
+- **Personal library:** import audio, search catalogue metadata, assign stations and build playlists.
+- **Audio controls:** volume, mute, local equalizer, crossfade, ambience and visualization.
+- **Responsive interface:** desktop and mobile layouts, with a dedicated listening guide for browser-specific playback behaviour.
+
+## 🎙️ The station dial
+
+| Station | Station |
+| --- | --- |
+| Cocoteo FM | Back Country Radio |
+| AfroBank FM | The Chamber 106.6 |
+| Flash FM | Dirty South Classics |
+| VCRR | V-Rock |
+| Emotion 98.3 | Vice City FM |
+| Honey FM | Kaleidoscope FM |
+| La Ola | Worldwide FM |
+| Stockyard FM | Gloriana Blues Radio |
+| Symphony FM | Radio On-U |
+| Leonida Jazz Radio | CircoLoco Records Radio |
+| The Vault Radio | The Sniper of La Perle |
+
+Additional collections include the album, trailers and score, and themed discovery playlists.
+
+## ⏱️ Behind the broadcast
+
+The live radio scheduler is inspired by community research into GTA VI radio behaviour.
+
+| Rule | Current implementation |
+| --- | --- |
+| Commercial timing | Weighted probability increases between 480 and 800 seconds for typical eligible stations |
+| Kaleidoscope FM | Shorter 267–500 second window |
+| Commercial break size | Flash FM: 3; Symphony FM: 1; other eligible stations: 2 |
+| Commercial rotation | Shuffled pool, avoiding repeats until exhausted |
+| DJ / jingles / ads | Optional shared external recording pool, enabled by default for new preferences |
+| Ident eligibility | Approximately five-minute threshold |
+| Song repetition | Station-specific recent-track protection |
+| Game clock / weather | Not required by the radio scheduler |
+
+These are approximate scheduling rules, not an exact recreation of Rockstar's internal engine. The shared external clip pool is experimental; individual recording URLs and long-running playback still require validation. Some stations are excluded from commercial scheduling.
+
+## 🌆 The cinematic drive
+
+Ocean Drive · Downtown Vice City · Leonida Keys · Ocean Beach · Grassrivers · Port Gellhorn · Neon Fuel Stop · Midnight Cruise
+
+Scenes run independently of the music. Built-in scenes use stills and selected muted video with poster fallback. Environmental readouts are simulated.
+
+## 🛠️ Under the hood
+
+<div align="center">
+
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![Tailwind](https://img.shields.io/badge/Tailwind_CSS-0F172A?style=for-the-badge&logo=tailwindcss)
+![YouTube](https://img.shields.io/badge/YouTube-FF0033?style=for-the-badge&logo=youtube&logoColor=white)
+
+</div>
+
+| Component | Responsibility |
+| --- | --- |
+| `src/App.tsx` | Radio state, queues, scheduling and interface |
+| `src/audio.ts` | Playback engines, audio processing and external media |
+| `src/Cinema.tsx` | Silent scene playback and poster fallback |
+| `src/Visualizer.tsx` | Canvas audio visualization |
+| `src/data.ts` | Stations, scenes, track types and commercial metadata |
+| `src/storage.ts` | IndexedDB and local imports |
+| `src/Panels.tsx` | Library, playlists and settings |
+| `public/media/` | Built-in artwork and demonstration loops |
+
+## 🚀 Run locally
 
 Requires Node.js 20.19+ or 22.12+ and npm.
 
 ```bash
+git clone https://github.com/MTheUnexpected-1/GTA6-Radio.git
+cd GTA6-Radio
 npm ci
 npm run dev
 ```
 
-Open http://localhost:3000/. Click **Play** to tune the current station playlist. The browser requires a user gesture before starting audio.
+Open **http://localhost:3000/** and press Play. Browsers require a user gesture to start audio.
 
 ```bash
 npm run build
 npm run preview
 ```
 
-The production build is written to `dist/`. The production preview runs at the URL printed by Vite. Development and production preview ports have separate browser storage.
+The production build is generated in `dist/`. Browser storage is origin-specific.
 
-## Use the radio
+### Keyboard shortcuts
 
-- **Radio** displays the chase-camera backdrop, scene selector and music player. Switch scenes without interrupting music. The automatic rotation toggle uses the interval in Settings.
-- **Radio ads** play all 170 timestamped chapters covering 215 spots from the [GTA VI radio ad compilation](https://www.youtube.com/watch?v=hGZ3ocHlRk4) in the YouTube player between songs in Live Radio. Imported recordings take priority on the current device. Switch ads off under Settings → Audio.
-- **Listening guide** explains Brave playback settings and how to add the radio to your Home Screen. Browser and media-provider support vary.
-- **Stations** tunes the catalogue station playlists. Each station queues only its playable recordings and remembers its position while another station is playing. Songs with no available audio still appear in the station playlist.
-- **Tracks** imports local audio, searches catalogue metadata, filters by artist, album, genre or station, assigns stations, adds tracks to playlists, and shows favourites or recent listening history. Playing a specific row starts music player mode with the filtered tracks as the queue.
-- **Settings** controls themes, neon, video, audio, equalizer, ambience, visualization, shortcuts, display modes and preference backups. Escape returns from Immersive or Cruise to the standard radio. A visible **Show controls** button also restores the full interface.
-- **Keyboard** uses Space for playback, M for mute, F for fullscreen, / for search, left and right arrows for seeking, and Escape to close a panel.
+| Key | Action |
+| --- | --- |
+| Space | Play / pause |
+| M | Mute |
+| F | Fullscreen |
+| / | Search |
+| ← / → | Seek |
+| Esc | Close panel / restore controls |
 
-## Import audio and catalogue metadata
+### Import your own library
 
-Audio imports accept MP3, FLAC, WAV, AAC, M4A, OGG and Opus. Decoding depends on the browser and codec. Local tags take priority over the `Artist - Track.ext` filename fallback for identifying a recording. Titles and artists are normalized when matching imports. If a file has neither an artist tag nor an artist prefix, include one in the filename to match an artist-qualified catalogue row.
+Supported audio formats include MP3, FLAC, WAV, AAC, M4A, OGG and Opus, subject to browser decoding support. Embedded tags take priority over the `Artist - Track.ext` filename convention.
 
-For catalogue import, use a JSON array or CSV. Title is required. Duration is measured in seconds. Links are pipe-delimited in CSV or an array in JSON. Existing unknown fields can be left blank.
+Catalogue imports accept JSON or CSV:
 
 ```csv
 title,artist,album,station,genre,duration,year,artwork,links
 ```
 
-Station values accept the displayed name or its internal identifier. Unrecognized station names are retained as metadata and can be mapped to a station from the Tracks panel. Links open externally. JSON export includes catalogue metadata, without audio files or imported artwork blobs.
+Title is required; duration is in seconds. Links are pipe-delimited in CSV or arrays in JSON. Station names or IDs are accepted. Metadata exports do not contain audio or imported artwork blobs.
 
-The reference [GTA 6 Radio List tracks index](https://gta6radiolist.com/tracks) exposes a **Copy Visible List** control. Its [Terms of Service](https://gta6radiolist.com/terms) allow personal informational use and prohibit disruptive scraping. The public [robots.txt](https://gta6radiolist.com/robots.txt) allows crawling the tracks route. The app uses manual JSON/CSV import because a public bulk API and bulk reuse permission were not established. Convert permitted copied metadata to the schema above. The starter library includes only original demonstrations and does not claim to be the official game soundtrack.
-
-
-## Architecture
-
-- `src/Cinema.tsx` handles silent inline scene video, playback speed and poster fallback independently of the audio engine.
-- `src/audio.ts` owns browser audio decks, station schedules, crossfades, tuning static, equalizer filters synthesized ambience and optional original station announcements. `src/Visualizer.tsx` draws real audio data to Canvas.
-- `src/storage.ts` handles IndexedDB, catalogue import/export and local audio metadata. `src/Panels.tsx` contains the library and settings.
-- `public/media/` includes still artwork and original demo loops. `scripts/demo.py` renders the loops locally with NumPy and FFmpeg. `scripts/layers.py` prepares the sky layers from the reference-derived source artwork.
-
-## Verification and limits
-
-Run the browser smoke suite with Vite running. It expects Chromium at `/usr/bin/chromium`, or at `CHROMIUM_PATH`.
-
-```bash
-npm run test:smoke
-```
-
-Scenes use screenshots from [Rockstar’s GTA VI gallery](https://www.rockstargames.com/VI/media/screenshots). At High scene quality, Midnight Cruise uses a muted [official Lucia clip](https://www.rockstargames.com/VI/media/videos) with a screenshot fallback. Low quality uses smaller stills for the built-in scenes. Previously imported assets still display when available in local storage. Live broadcasts and environmental readouts are fictional.
-
-## Streaming catalogue
-
-Choose **Stream Tracks** to browse all 801 songs from the supplied tracks.json. All entries now include YouTube video IDs. Radio queues, station playlists, release collections and discovery mixes use the supplied stationIds, album/trailer flags and playlists. Source categories and genres are searchable; the category selector narrows both the list and playback queue. YouTube links come from the supplied file.
-
-The bottom **Video** toggle starts collapsed and reveals the same player used by the transport controls. Each launch selects a random radio station and starting song. Shuffle is enabled by default for radios and playlists. YouTube availability depends on the supplied video and the playback region. Local equalizer and crossfade settings apply to local audio.
-
-To rebuild from a replacement file, run:
+To rebuild the streaming catalogue:
 
 ```bash
 node scripts/import-tracks.mjs PATH_TO_TRACKS_JSON
 ```
 
-YouTube control integration can be checked with `node scripts/youtube-smoke.mjs` (installed Microsoft Edge; mocked YouTube API, not a live video availability check).
+### Testing
+
+With Vite running:
+
+```bash
+npm run test:smoke
+node scripts/youtube-smoke.mjs
+```
+
+The browser smoke suite expects Chromium at `/usr/bin/chromium` or `CHROMIUM_PATH`. The YouTube smoke script uses Microsoft Edge and a mocked API; it does not verify real video availability.
+
+## 🛣️ Beyond the horizon
+
+Planned / exploratory features, not currently shipped:
+
+- **Live Drive:** continuous driving footage from Vice City and surrounding areas.
+- **80-hour cinematic library:** varied routes, weather, vehicles and camera angles.
+- **Cinematic Director:** investigate autonomous driving and camera control in a separate local game setup.
+- **Live and archived broadcasts:** explore YouTube-backed footage without hosting large video files on the radio server.
+- Improved clip classification, station-specific DJ matching and mobile playback reliability.
+
+## 🤝 Credits & sources
+
+| Source | Contribution |
+| --- | --- |
+| [GTA VI Explorer](https://six.mics.dev/radio) | Radio catalogue, external recordings and artwork |
+| [Radio schedule](https://six.mics.dev/radio/schedule) | Scheduling reference |
+| [CherryXIV / GTA-VI-RadioSimulator](https://github.com/CherryXIV/GTA-VI-RadioSimulator) | Community simulation reference |
+| [Commercial compilation](https://www.youtube.com/watch?v=hGZ3ocHlRk4) | YouTube commercial playback |
+| [Leonida Hub](https://leonidahub.org/) | Additional station imagery |
+| [GTA 6 Radio List](https://gta6radiolist.com/tracks) | Manual catalogue reference |
+| [Official GTA VI gallery](https://www.rockstargames.com/VI/media/screenshots) | Scene reference imagery |
+
+Manual catalogue imports should respect the source's [terms](https://gta6radiolist.com/terms). Bulk reuse permission and a public bulk API have not been established.
+
+## ⚠️ Playback, privacy & rights
+
+External media availability depends on region, browser, embedding permissions and source availability. Local equalizer and crossfade settings apply to local audio; background playback varies by browser. Imported files and preferences use browser storage.
+
+This is an unofficial fan project, not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. Third-party music, recordings, trademarks and artwork belong to their respective owners. External streaming does not itself establish reuse permission. The project does not host the external radio recordings.
+
+[Terms of Service](https://radio.gtaviservice.com/terms.html) · [Privacy Policy](https://radio.gtaviservice.com/privacy.html) · [Report an issue](https://github.com/MTheUnexpected-1/GTA6-Radio/issues)
+
+---
+
+<div align="center">
+
+**🌴 THE CITY NEVER STOPS. NEITHER SHOULD THE MUSIC. 🌴**
+
+[![Tune in](https://img.shields.io/badge/TUNE_IN-FF438F?style=for-the-badge&logo=radio&logoColor=white)](https://radio.gtaviservice.com)
+
+Made by [MTheUnexpected](https://github.com/MTheUnexpected-1).
+
+</div>
