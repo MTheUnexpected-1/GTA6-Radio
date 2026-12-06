@@ -79,6 +79,7 @@ export function App(){
   const [queue,setQueue]=useState<string[]>([])
   const [urls,setUrls]=useState<Record<string,string>>({})
   const [fullscreen,setFullscreen]=useState(false)
+  const [phoneFocus,setPhoneFocus]=useState(false)
   const [engine]=useState(()=>new AudioEngine())
   const booted=useRef(false)
   const unavailableAd=useRef<()=>boolean>(()=>false)
@@ -218,9 +219,11 @@ export function App(){
     engine.destroy()
   },[engine])
   const full=()=>{
-    const operation=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
-    if(!operation)setNotice('Fullscreen is unavailable in this browser.')
-    else void operation.catch(()=>setNotice('Fullscreen is unavailable in this browser window.'))
+    if(phoneFocus){setPhoneFocus(false);return}
+    const fallback=()=>{setPhoneFocus(true);if(!matchMedia('(display-mode: standalone)').matches)setNotice('For true fullscreen on iPhone: Share → Add to Home Screen, then open the app.')}
+    try{const operation=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
+    if(!operation)fallback()
+    else void operation.catch(fallback)}catch{fallback()}
   }
   const begin=async(t:Track,at=0,tuning=false,quiet=false)=>{
     const token=++transition.current
@@ -506,7 +509,7 @@ export function App(){
   const showOverlay=page!=='Radio'
   const showPlaybackTip=!showOverlay&&!tipDismissed&&!hidden
   
-  return <div className={`app ${showPlaybackTip?'has-playback-tip':''} mode-${mode} ${hidden?'sleeping':''} ${reduced?'reduce-motion':''}`}>
+  return <div className={`app ${showPlaybackTip?'has-playback-tip':''} mode-${mode} ${phoneFocus?'phone-focus':''} ${hidden?'sleeping':''} ${reduced?'reduce-motion':''}`}>
     <Cinema scene={currentScene.id} video={getVideo(currentScene.id)} settings={renderSettings} onError={setNotice}/>
     <div className="vignette"/>
     <header className="topbar">
