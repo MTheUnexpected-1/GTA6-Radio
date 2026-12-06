@@ -32,10 +32,14 @@ function PlayerArtwork({sources}:{sources:string[]}){
     onError={()=>setIndex(current=>current+1)}/>
 }
 
+// iPhone and iPad browsers benefit from native audio without a Web Audio graph.
+const prefersNativeAudio=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+
 export function App(){
   const [notice,setNotice]=useState('')
   const [saved,save]=usePersist<Partial<Settings>>('preferences',{},setNotice,(stored,current)=>({...cleanPreferences(stored),...current}))
-  const settings=useMemo(()=>({...defaults,...saved}),[saved])
+  const settings=useMemo(()=>({...defaults,backgroundAudio:prefersNativeAudio(),...saved}),[saved])
   const update=(changes:Partial<Settings>)=>save(old=>({...old,...changes}))
   const [stored,setStored]=usePersist<Track[]>('tracks',[],setNotice)
   const [adClips,setAdClips]=usePersist<Track[]>('radio-ad-clips',[],setNotice)
@@ -186,10 +190,10 @@ export function App(){
     if(!operation)setNotice('Fullscreen is unavailable in this browser.')
     else void operation.catch(()=>setNotice('Fullscreen is unavailable in this browser window.'))
   }
-  const begin=async(t:Track,at=0,tuning=false,quiet=false)=>{
+  const begin=async(t:Track,at=0,tuning=false,quiet=false,playbackSettings=settings)=>{
     const token=++transition.current
     try{
-      const started=await engine.play(t,at,settings,tuning)
+      const started=await engine.play(t,at,playbackSettings,tuning)
       if(!started||token!==transition.current)return false
       const continuing=at>0&&t.id===trackId&&booted.current
       const musical=!t.id.startsWith('ident-')&&!t.id.startsWith('ad-')
@@ -206,6 +210,13 @@ export function App(){
       }
       return false
     }
+  }
+  const updatePreferences=(changes:Partial<Settings>)=>{
+    update(changes)
+    if(changes.backgroundAudio===undefined||!trackId||track.youtube||!engine.playing||
+      changes.backgroundAudio===engine.usingNative)return
+    const at=engine.media?.currentTime??position
+    void begin(track,at,false,false,{...settings,...changes})
   }
   const finishAd=()=>{
     const current=adBreak.current
@@ -440,7 +451,7 @@ export function App(){
       {page==='Tracks'&&trackSource==='local'&&<Library tracks={trackList} query={query} play={selectTrack} assign={(id,value)=>{const t=trackList.find(t=>t.id===id);if(t)setStored(old=>[...old.filter(r=>r.id!==id),{...t,station:value}])}} importAudio={importAudio} importCatalogue={importCatalogue} favourites={favourites} toggle={heart} history={history} playlists={playlists} setPlaylists={setPlaylists} selectedPlaylist={playlist} setSelectedPlaylist={setPlaylist}/>}
       {page==='Stations'&&<><div className="toolbar"><button className={'action '+(settings.live?'selected':'')} aria-pressed={settings.live} onClick={()=>{update({live:true});if(playing&&!settings.live)tune(station)}}><Radio/> Live radio</button><button className={'action '+(!settings.live?'selected':'')} aria-pressed={!settings.live} onClick={()=>update({live:false})}><Music2/> Music player</button></div><StationPanel active={station} choose={tune} count={id=>stationTracks(id).length} logo={id=>getImage('logo',id)}/></>}
       {page==='Playlists'&&<Playlists stations={cataloguePlaylists} openStation={id=>{setCatalogueStation(id);setQuery('');setTrackSource('streaming');setPage('Tracks')}} lists={playlists} setLists={setPlaylists} open={id=>{setPlaylist(id);setTrackSource('local');setPage('Tracks')}}/>}
-      {page==='Settings'&&<Preferences s={settings} update={update} isYouTube={Boolean(trackId&&track.youtube)} adClips={adClips} importAdClips={importAdClips}
+      {page==='Settings'&&<Preferences s={settings} update={updatePreferences} openLocalLibrary={()=>{navTo('Tracks');setTrackSource('local')}} isYouTube={Boolean(trackId&&track.youtube)} adClips={adClips} importAdClips={importAdClips}
         removeAdClip={id=>setAdClips(previous=>previous.filter(clip=>clip.id!==id))} hasImportedVideo={assets.some(asset=>asset.kind==='video')}/>}
     </Panel></AnimatePresence>}</main>
     {mode==='immersive'&&settings.immersiveInfo&&<div className="immersive-song glass"><strong>{track.title}</strong><small>{track.artist}</small></div>}
@@ -450,7 +461,7 @@ export function App(){
       <div className="dock-label"><span><i/> {trackId&&track.youtube?'YOUTUBE RADIO':'CINEMATIC DRIVE'}</span><button onClick={()=>navTo('Stations')}><Radio size={12}/> {settings.live?'LIVE RADIO':'MUSIC PLAYER'}</button><button className="stream-shortcut" onClick={()=>{navTo('Tracks');setCatalogueStation('');setTrackSource('streaming')}}><Music2 size={12}/> STREAM TRACKS</button></div>
       <section className="player glass" aria-label="Music player">
         <PlayerArtwork key={JSON.stringify(artwork)} sources={artwork}/>
-        <div className="song"><span>{isAd?'Commercial break':activeStation.name}</span><strong>{trackId?track.title:available(station).length?'Ready to tune':'Audio unavailable'}</strong><small>{trackId?(track.artist??'Unknown artist'):'Browse the station playlist'}{track.youtube?<> · <a href={track.youtubeUrl||`https://www.youtube.com/watch?v=${track.youtube}`} target="_blank" rel="noreferrer">YouTube</a></>:track.preview&&<> · {track.links?.[0]?<a href={track.links[0]} target="_blank" rel="noreferrer">Apple Music preview</a>:'Apple Music preview'}</>}</small></div>
+        <div className="song"><span>{isAd?'Commercial break':activeStation.name}</span><strong>{trackId?track.title:available(station).length?'Ready to tune':'Audio unavailable'}</strong><small>{trackId?(track.artist??'Unknown artist'):'Browse the station playlist'}{track.youtube?<> · <a href={track.youtubeUrl||`https://www.youtube.com/watch?v=${track.youtube}`} target="_blank" rel="noreferrer" aria-label="Open this track in YouTube">YouTube</a></>:track.preview&&<> · {track.links?.[0]?<a href={track.links[0]} target="_blank" rel="noreferrer">Apple Music preview</a>:'Apple Music preview'}</>}</small></div>
         <button className={'icon favourite '+(favourites.includes(track.id)?'accent':'')} disabled={isAd} aria-label="Favourite current track" aria-pressed={favourites.includes(track.id)} onClick={()=>heart(track.id)}><Heart size={21} fill={favourites.includes(track.id)?'currentColor':'none'}/></button>
         <div className="transport">
           <button className={'icon optional '+(shuffle?'accent':'')} aria-label="Shuffle" aria-pressed={shuffle} title="Shuffle radios and playlists" onClick={()=>setShuffle(!shuffle)}><Shuffle size={17}/></button>

@@ -64,7 +64,7 @@ export function Playlists({lists,setLists,open,stations,openStation}:{lists:Play
     {lists.map(p=><div className="track-row" key={p.id}><button className="action" onClick={()=>open(p.id)}>{p.name} · {p.tracks.length} tracks</button><button className="icon" aria-label={'Delete '+p.name} onClick={()=>setLists(lists.filter(l=>l.id!==p.id))}><X size={16}/></button></div>)}
     {!lists.length&&<p className="empty">Create a playlist, then add songs from Tracks.</p>}</>
 }
-export function Preferences({s,update,hasImportedVideo,isYouTube,adClips,importAdClips,removeAdClip}:{s:Settings;update:(changes:Partial<Settings>)=>void;hasImportedVideo:boolean;isYouTube:boolean;adClips:Track[];importAdClips:(files:File[])=>void;removeAdClip:(id:string)=>void}){
+export function Preferences({s,update,hasImportedVideo,isYouTube,adClips,importAdClips,removeAdClip,openLocalLibrary}:{s:Settings;update:(changes:Partial<Settings>)=>void;hasImportedVideo:boolean;isYouTube:boolean;adClips:Track[];importAdClips:(files:File[])=>void;removeAdClip:(id:string)=>void;openLocalLibrary:()=>void}){
   const [importMessage,setImportMessage]=useState('')
   const range=(key:keyof typeof preferenceRanges,label:string)=>{
     const [min,max,step]=preferenceRanges[key]
@@ -79,7 +79,8 @@ export function Preferences({s,update,hasImportedVideo,isYouTube,adClips,importA
       <section><h3>Interface</h3>{select('theme','Theme',[['pink','Vice Pink'],['cyan','Electric Cyan'],['orange','Sunset Orange']])}{select('mode','Display mode',choices(...preferenceOptions.mode))}{range('neon','Neon intensity')}{toggle('reduced','Reduce motion')}{toggle('shortcuts','Keyboard shortcuts')}{toggle('immersiveInfo','Show song info in Immersive')}{s.mode!=='standard'&&<p className="shortcut-copy">Display mode takes effect when you return to the radio.</p>}</section>
       <section><h3>Cinematic</h3>{select('quality','Scene quality',choices(...preferenceOptions.quality))}<p className="shortcut-copy">Low uses smaller stills. High also enables available footage.</p>{toggle('rotate','Auto rotate scenes')}{hasImportedVideo&&select('videoQuality','Preferred video resolution',choices(...preferenceOptions.videoQuality))}{range('brightness','Brightness')}{range('saturation','Saturation')}{range('blur','Blur (px)')}{range('speed','Video playback speed')}{range('rotation','Scene rotation (seconds)')}{toggle('grain','Film grain')}</section>
       <section><h3>Audio</h3>{range('volume','Master volume')}{toggle('muted','Mute')}{toggle('backgroundAudio','Background audio')}
-      <p className="shortcut-copy">For local audio and supported previews. Applies the next time playback starts. YouTube embeds require an active page.</p>
+      <p className="shortcut-copy">Use your phone’s media controls for local audio and supported previews. YouTube tracks need an active page. For YouTube background playback, open the track in YouTube with an eligible plan.</p>
+      <button className="action" onClick={openLocalLibrary}>Open local library</button>
       {toggle('radioAds','Radio ads')}
       <p className="shortcut-copy">Play your imported recordings between songs in Live Radio. Add audio you have permission to use.</p>
       <UploadButton label="Import radio ads" icon={<Upload/>} accept={audioTypes} multiple onFiles={importAdClips}/>
