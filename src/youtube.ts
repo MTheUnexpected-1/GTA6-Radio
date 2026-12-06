@@ -39,11 +39,11 @@ export class YouTubePlayback {
       const host=document.getElementById('youtube-host')
       if(!host){reject(new Error('Video panel unavailable'));return}
       this.player=new (window as YouTubeWindow).YT!.Player(host,{
-        host:'https://www.youtube-nocookie.com',width:'100%',height:'100%',
+        host:'https://www.youtube.com',width:'100%',height:'100%',
         playerVars:{controls:0,disablekb:1,fs:0,rel:0,playsinline:1,origin:location.origin},
         events:{onReady:()=>resolve(),onStateChange:(event:{data:number})=>{if(event.data===0&&this.active)this.ended()},
           onAutoplayBlocked:()=>this.report('Press Video and play the video to allow YouTube playback.'),
-          onError:()=>this.report('This YouTube video is unavailable or cannot be embedded. Try the next track.')}
+          onError:(event:{data:number})=>{if(!this.active)return;this.report(event.data===153?'YouTube rejected player identification (153). Check the site referrer policy.':`YouTube playback error (${event.data}). Try the next track.`)}}
       })
     })).catch(error=>{this.loading=undefined;throw error})
   }
