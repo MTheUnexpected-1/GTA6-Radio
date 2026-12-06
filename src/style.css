@@ -733,7 +733,8 @@ nav button[aria-current="page"],
   border: 1px solid #724c6c;
   border-radius: 16px;
 }
-.account-card h3 { margin: 0; font-size: 19px; }
+.account-methods { display: grid; gap: 16px; min-width: 0; }
+.account-methods > h3, .account-card h3, .account-card h4 { margin: 0; font-size: 19px; }
 .account-card p { color: #dcc5d7; }
 .account-card input { width: 100%; box-sizing: border-box; }
 .account-card button, .account-signout { justify-self: start; }

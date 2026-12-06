@@ -11,7 +11,6 @@ const providerIds = Object.keys(providers) as Provider[]
 const linkReturnKey = 'radio-account-link-return'
 const sections = [
   { id: 'profile', label: 'Profile', icon: UserRound },
-  { id: 'connections', label: 'Sign-in methods', icon: Link2 },
   { id: 'security', label: 'Security', icon: Shield },
   { id: 'cloud', label: 'Cloud library', icon: Cloud },
 ] as const
@@ -22,7 +21,7 @@ export function AccountControl({ onSync }: {
   const [session, setSession] = useState<AccountSession | null>(null)
   const [open, setOpen] = useState(() => !!sessionStorage.getItem(linkReturnKey))
   const [section, setSection] = useState<(typeof sections)[number]['id']>(
-    () => sessionStorage.getItem(linkReturnKey) ? 'connections' : 'profile',
+    () => sessionStorage.getItem(linkReturnKey) ? 'security' : 'profile',
   )
   const dialog = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
@@ -149,7 +148,7 @@ export function AccountControl({ onSync }: {
   }, [open, accountId, checked, verified, recovery, busy])
 
   useEffect(() => {
-    if (!open || !session || !verified || recovery || section !== 'connections') return
+    if (!open || !session || !verified || recovery || section !== 'security') return
     let current = true
     setPasswordStatusError(false)
     void supabase.rpc('radio_has_password').then(({ data, error }) => {
@@ -183,7 +182,7 @@ export function AccountControl({ onSync }: {
   const selectedFactor = factorId || factors[0]?.id
   const accountPage = !!session && checked && verified && !recovery
   const linkedProviders = new Set(session?.user.identities?.map(identity => identity.provider) ?? session?.user.app_metadata.providers)
-  const openSection = (target: typeof section) => {
+  const openSection = (target: typeof section, heading?: string) => {
     setSection(target)
     setPassword('')
     setConfirmPassword('')
@@ -191,6 +190,9 @@ export function AccountControl({ onSync }: {
     setError('')
     setMessage('')
     dialog.current?.scrollTo({ top: 0 })
+    if (heading) requestAnimationFrame(() => {
+      dialog.current?.querySelector<HTMLElement>(heading)?.focus()
+    })
   }
   const link = (provider: Provider) => run(async () => {
     if (!session || !verified || linkedProviders.has(provider)) return
@@ -265,67 +267,70 @@ export function AccountControl({ onSync }: {
               </form>
               <h3>Finish setting up your account</h3>
               <div className="account-setup">
-                {providerIds.some(provider => !linkedProviders.has(provider)) && <button onClick={() => openSection('connections')}><Link2 size={18}/> Link another sign-in method</button>}
-                {passkeys?.length === 0 && <button onClick={() => openSection('security')}><KeyRound size={18}/> Set up a passkey</button>}
-                {factors.length === 0 && <button onClick={() => openSection('security')}><Shield size={18}/> Set up two-factor authentication</button>}
+                {providerIds.some(provider => !linkedProviders.has(provider)) && <button onClick={() => openSection('security')}><Link2 size={18}/> Link another sign-in method</button>}
+                {passkeys?.length === 0 && <button onClick={() => openSection('security', '#account-passkeys')}><KeyRound size={18}/> Set up a passkey</button>}
+                {factors.length === 0 && <button onClick={() => openSection('security', '#account-two-factor')}><Shield size={18}/> Set up two-factor authentication</button>}
                 <button onClick={() => openSection('cloud')}><Cloud size={18}/> Sync favourites and playlists</button>
               </div>
             </section>}
-            {accountPage && section === 'connections' && <section className="account-card">
-              <h3>Connected accounts</h3>
-              <p>Link another provider to sign in to this account with it.</p>
-              {providerIds.map(provider => <div className="account-row account-provider" key={provider}>
-                <strong>{providers[provider]}</strong>
-                {linkedProviders.has(provider)
-                  ? <span className="account-linked"><Check size={16}/> Connected</span>
-                  : <button onClick={() => void link(provider)}>Link {providers[provider]}</button>}
-              </div>)}
-            </section>}
-            {accountPage && section === 'connections' && <section className="account-card">
-              <h3>Sign-in email</h3>
-              {session.user.email && <p>Current email: {session.user.email}</p>}
-              {session.user.new_email && <p>Awaiting confirmation for {session.user.new_email}.</p>}
-              <form onSubmit={event => {
-                event.preventDefault()
-                void run(async () => {
-                  const { user } = result(await auth.updateUser({ email: signInEmail.trim() }, { emailRedirectTo: redirectTo }))
-                  setSignInEmail('')
-                  setMessage(user?.new_email ? 'Check your inboxes for confirmation links.' : 'Sign-in email updated.')
-                })
-              }}>
-                <label>{session.user.email ? 'New email address' : 'Email address'}<input type="email" autoComplete="email" value={signInEmail} onChange={event => setSignInEmail(event.target.value)} required/></label>
-                <button disabled={!signInEmail.trim() || signInEmail.trim().toLowerCase() === session.user.email?.toLowerCase()}>Save email address</button>
-              </form>
-            </section>}
-            {(recovery || section === 'connections') && <section className="account-card">
-              <h3>{recovery ? 'Reset password' : passwordSet ? 'Change password' : passwordSet === false ? 'Set a password' : 'Password'}</h3>
-              {!recovery && passwordSet === null && <p role="status">{passwordStatusError ? 'Password status is unavailable. Reopen Sign-in methods to retry.' : 'Checking password status…'}</p>}
-              {(recovery || (passwordSet !== null && session.user.email)) && <form onSubmit={event => {
-                event.preventDefault()
-                if (password.length < 8 || password !== confirmPassword || (!recovery && passwordSet === null)) return
-                void run(async () => {
-                  const changing = !recovery && passwordSet === true
-                  if (changing) await verifyCurrentPassword(session, currentPassword)
-                  result(await auth.updateUser({ password, ...(changing ? { current_password: currentPassword } : {}) }))
-                  setPassword('')
-                  setConfirmPassword('')
-                  setCurrentPassword('')
-                  setPasswordSet(true)
-                  setRecovery(false)
-                  setMessage('Password saved.')
-                })
-              }}>
-                {!recovery && passwordSet && <label>Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} required/></label>}
-                <label>New password<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={event => setPassword(event.target.value)} required/></label>
-                <label>Confirm new password<input type="password" autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required/></label>
-                {confirmPassword && password !== confirmPassword && <p role="status">Passwords must match.</p>}
-                <button className="account-primary" disabled={password.length < 8 || password !== confirmPassword || (!recovery && passwordSet === true && !currentPassword)}>Save password</button>
-              </form>}
-              {!recovery && !session.user.email && <p>Add and confirm a sign-in email to use a password.</p>}
-              {!recovery && passwordSet && session.user.email && <button onClick={() => void run(async () => {
-                result(await auth.resetPasswordForEmail(session.user.email!, { redirectTo }))
-                setMessage('Check your email for a password reset link.')
-              })}>Send password reset link</button>}
+            {(recovery || accountPage && section === 'security') && <section className="account-methods" aria-labelledby={recovery ? undefined : 'account-sign-in-methods'}>
+              {!recovery && <h3 id="account-sign-in-methods">Sign-in methods</h3>}
+              {accountPage && <section className="account-card">
+                <h4>Connected accounts</h4>
+                <p>Link another provider to sign in to this account with it.</p>
+                {providerIds.map(provider => <div className="account-row account-provider" key={provider}>
+                  <strong>{providers[provider]}</strong>
+                  {linkedProviders.has(provider)
+                    ? <span className="account-linked"><Check size={16}/> Connected</span>
+                    : <button onClick={() => void link(provider)}>Link {providers[provider]}</button>}
+                </div>)}
+              </section>}
+              {accountPage && <section className="account-card">
+                <h4>Sign-in email</h4>
+                {session.user.email && <p>Current email: {session.user.email}</p>}
+                {session.user.new_email && <p>Awaiting confirmation for {session.user.new_email}.</p>}
+                <form onSubmit={event => {
+                  event.preventDefault()
+                  void run(async () => {
+                    const { user } = result(await auth.updateUser({ email: signInEmail.trim() }, { emailRedirectTo: redirectTo }))
+                    setSignInEmail('')
+                    setMessage(user?.new_email ? 'Check your inboxes for confirmation links.' : 'Sign-in email updated.')
+                  })
+                }}>
+                  <label>{session.user.email ? 'New email address' : 'Email address'}<input type="email" autoComplete="email" value={signInEmail} onChange={event => setSignInEmail(event.target.value)} required/></label>
+                  <button disabled={!signInEmail.trim() || signInEmail.trim().toLowerCase() === session.user.email?.toLowerCase()}>Save email address</button>
+                </form>
+              </section>}
+              <section className="account-card">
+                <h4>{recovery ? 'Reset password' : passwordSet ? 'Change password' : passwordSet === false ? 'Set a password' : 'Password'}</h4>
+                {!recovery && passwordSet === null && <p role="status">{passwordStatusError ? 'Password status is unavailable. Reopen Security to retry.' : 'Checking password status…'}</p>}
+                {(recovery || (passwordSet !== null && session.user.email)) && <form onSubmit={event => {
+                  event.preventDefault()
+                  if (password.length < 8 || password !== confirmPassword || (!recovery && passwordSet === null)) return
+                  void run(async () => {
+                    const changing = !recovery && passwordSet === true
+                    if (changing) await verifyCurrentPassword(session, currentPassword)
+                    result(await auth.updateUser({ password, ...(changing ? { current_password: currentPassword } : {}) }))
+                    setPassword('')
+                    setConfirmPassword('')
+                    setCurrentPassword('')
+                    setPasswordSet(true)
+                    setRecovery(false)
+                    setMessage('Password saved.')
+                  })
+                }}>
+                  {!recovery && passwordSet && <label>Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} required/></label>}
+                  <label>New password<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={event => setPassword(event.target.value)} required/></label>
+                  <label>Confirm new password<input type="password" autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required/></label>
+                  {confirmPassword && password !== confirmPassword && <p role="status">Passwords must match.</p>}
+                  <button className="account-primary" disabled={password.length < 8 || password !== confirmPassword || (!recovery && passwordSet === true && !currentPassword)}>Save password</button>
+                </form>}
+                {!recovery && !session.user.email && <p>Add and confirm a sign-in email to use a password.</p>}
+                {!recovery && passwordSet && session.user.email && <button onClick={() => void run(async () => {
+                  result(await auth.resetPasswordForEmail(session.user.email!, { redirectTo }))
+                  setMessage('Check your email for a password reset link.')
+                })}>Send password reset link</button>}
+              </section>
             </section>}
             {accountPage && section === 'cloud' && <section className="account-card">
               <h3>Cloud library</h3>
@@ -337,7 +342,7 @@ export function AccountControl({ onSync }: {
             </section>}
             {accountPage && section === 'security' && <>
               <section className="account-card">
-              <h3>Passkeys</h3>
+              <h3 id="account-passkeys" tabIndex={-1}>Passkeys</h3>
               {passkeyAvailable ? <>
                 <button onClick={() => void run(async () => {
                   result(await auth.registerPasskey())
@@ -355,7 +360,7 @@ export function AccountControl({ onSync }: {
               </> : <p>Passkeys are available on the live site in a supported browser.</p>}
               </section>
               <section className="account-card">
-              <h3>Two-factor authentication</h3>
+              <h3 id="account-two-factor" tabIndex={-1}>Two-factor authentication</h3>
               {factors.map(factor => <div className="account-row" key={factor.id}>
                 <span>{factor.friendly_name || 'Authenticator'}</span>
                 <button aria-label={`Remove ${factor.friendly_name || 'authenticator'}`} onClick={() => void run(async () => {
