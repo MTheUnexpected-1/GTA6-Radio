@@ -97,7 +97,8 @@ export function Streaming({ tracks, query, active, station, setStation, shuffle,
 }
 
 
-export function MostPlayed({tracks,counts,query,active,play}:{
+export function MostPlayed({tracks,counts,query,active,play,worldwide=false}:{
+  worldwide?:boolean
   tracks:Track[]
   counts:Record<string,number>
   query:string
@@ -108,16 +109,16 @@ export function MostPlayed({tracks,counts,query,active,play}:{
   const ranked=tracks.filter(track=>playable(track)&&counts[track.id]>0)
     .sort((a,b)=>counts[b.id]-counts[a.id]||a.title.localeCompare(b.title))
   const rows=ranked.filter(track=>[track.title,track.artist,track.station].some(text=>text?.toLowerCase().includes(term)))
-  return <section aria-label="Most played tracks">
-    <h3 className="playlist-heading">Most played on this device</h3>
-    <p className="shortcut-copy">A track counts after three seconds of playback.</p>
+  return <section aria-label={worldwide?'Worldwide most played':'Most played tracks'}>
+    <h3 className="playlist-heading">{worldwide?'Most played worldwide':'Most played on this device'}</h3>
+    <p className="shortcut-copy">{worldwide?'Past 30 days. One count per track per listener per day, after three seconds of playback. Tracks appear after three listeners contribute.':'A track counts after three seconds of playback.'}</p>
     <ol className="most-played-list">
       {rows.map(track=><li className={'track-row '+(active===track.id?'stream-selected':'')} key={track.id}>
         <div className="track-meta"><b>{track.title}</b><small>{track.artist||'Unknown artist'}</small></div>
-        <span className="play-count">{counts[track.id]} {counts[track.id]===1?'play':'plays'}</span>
+        <span className="play-count">{counts[track.id]} {worldwide?'listener-days':counts[track.id]===1?'play':'plays'}</span>
         <button className="action" aria-label={`Play ${track.title}`} onClick={()=>play(track,rows)}><Play size={14}/> Play</button>
       </li>)}
     </ol>
-    {!rows.length&&<p className="empty">{ranked.length?'No played tracks match your search.':'Play a few tracks to start your chart.'}</p>}
+    {!rows.length&&<p className="empty">{ranked.length?'No played tracks match your search.':worldwide?'No tracks have enough listeners to appear yet.':'Play a few tracks to start your chart.'}</p>}
   </section>
 }
