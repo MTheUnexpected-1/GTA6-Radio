@@ -8,10 +8,12 @@ const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFa
 page.setDefaultTimeout(12000)
 const url=process.env.VICE_TEST_URL||'http://localhost:3000/'
 const sample=await readFile('public/media/vice.mp3')
+const testVideo=await readFile('public/media/ocean.mp4')
 const catalogue=JSON.parse(await readFile('public/streaming-catalogue.json','utf8'))
 const cocoteo=catalogue.filter(track=>track.stations.includes('cocoteo-fm'))
 const [firstTrack,nextTrack]=cocoteo.filter(track=>track.youtube||track.preview).map(track=>track.title)
 async function mockAudio(page){
+  await page.route('https://www.rockstargames.com/VI/_next/static/media/Lucia_Caminos_Video_Clip.*.mp4',route=>route.fulfill({contentType:'video/mp4',body:testVideo}))
   await page.addInitScript(()=>{Math.random=()=>0})
   await page.route('https://audio-ssl.itunes.apple.com/**',route=>route.fulfill({status:200,contentType:'audio/mpeg',headers:{'access-control-allow-origin':'*'},body:sample}))
   await page.route('https://www.youtube.com/iframe_api',route=>route.fulfill({contentType:'text/javascript',body:`
@@ -19,9 +21,9 @@ async function mockAudio(page){
       constructor(host,{events}) {setTimeout(()=>events.onReady(),0)}
       loadVideoById({startSeconds}) {this.position=startSeconds;this.started=performance.now()}
       pauseVideo() {this.position=this.getCurrentTime();this.started=undefined}
-      setVolume() {}
-      mute() {}
-      unMute() {}
+      setVolume(value) {window.testVolume=value}
+      mute() {window.testMuted=true}
+      unMute() {window.testMuted=false}
       getCurrentTime() {return (this.position||0)+(this.started?(performance.now()-this.started)/1000:0)}
       getDuration() {return 200}
       seekTo(seconds) {this.position=seconds;this.started=performance.now()}
@@ -42,6 +44,15 @@ try{
   if(await button('Play').count())await button('Play').click()
   await button('Pause').waitFor()
   assert.equal(await page.locator('.visualizer, iframe').count(),0)
+  await button('Expand station selector').waitFor()
+  await button('Settings').click()
+  assert.equal(await page.getByRole('slider',{name:'Bass (dB)',exact:true}).isDisabled(),true)
+  await page.getByRole('slider',{name:'Master volume',exact:true}).fill('.42')
+  await page.waitForFunction(()=>window.testVolume===42)
+  await page.getByRole('checkbox',{name:'Mute',exact:true}).check()
+  await page.waitForFunction(()=>window.testMuted===true)
+  await page.getByRole('checkbox',{name:'Mute',exact:true}).uncheck()
+  await button('Close panel').click()
   await button('Auto Rotate').click()
   await button('Downtown Vice City').click()
   await page.waitForTimeout(1100)
@@ -83,10 +94,10 @@ try{
   console.log('Audio, catalogue, favourites and playlist checks passed')
   assert.equal(await button('Asset manager').count(),0)
   await button('Radio').click()
-  await button('Ocean Drive').click()
-  await page.locator('.cinema video.visible[src$="/ocean.mp4"]').waitFor()
+  await button('Midnight Cruise').click()
+  await page.locator('.cinema video.visible[src*="Lucia_Caminos_Video_Clip"]').waitFor()
   assert.equal(await button('Pause').count(),1)
-  console.log('Bundled video and uninterrupted audio passed')
+  console.log('Scene video and uninterrupted audio passed')
   await page.reload()
   await button('Unmute').waitFor()
   await button('Tracks').click()
@@ -99,8 +110,8 @@ try{
   await button('Close panel').click()
   await button('Show controls').click()
   await button('Settings').click()
-  await page.getByLabel('Scene video quality',{exact:true}).selectOption('low')
-  await page.locator('.cinema video.visible[src$="-low.mp4"]').waitFor()
+  await page.getByLabel('Scene quality',{exact:true}).selectOption('low')
+  await page.locator('.cinema .backplate[style*="imwidth=960"]').waitFor()
   await page.getByLabel('Reduce motion',{exact:true}).check()
   assert.equal(await page.locator('.cinema video').count(),0)
   await page.getByLabel('Reduce motion',{exact:true}).uncheck()

@@ -13,6 +13,7 @@ export function broadcast(tracks:Track[],station:string, now=Date.now()){
 }
 type Deck={el:HTMLAudioElement;gain:GainNode;url?:string;token:number}
 export class AudioEngine {
+  private latestSettings?:Settings
   private youtube=new YouTubePlayback(()=>this.onEnd())
   private usingYouTube=false
   context?:AudioContext
@@ -73,7 +74,7 @@ export class AudioEngine {
       await this.youtube.ready()
       if(version!==this.version)return false
       this.usingYouTube=true
-      this.youtube.play(track.youtube,offset,settings)
+      this.youtube.play(track.youtube,offset,this.latestSettings??settings)
       this.playing=true
       return true
     }
@@ -127,6 +128,7 @@ export class AudioEngine {
     this.ambience.forEach(g=>g.gain.setTargetAtTime(0,this.context!.currentTime,.04))
   }
   update(s:Settings){
+    this.latestSettings=s
     this.youtube.update(s)
     const time=this.context?.currentTime??0
     this.output?.gain.setTargetAtTime(s.muted?0:s.volume,time,.025)

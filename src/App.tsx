@@ -2,7 +2,7 @@ import { cleanPreferences } from './preferences'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { ChevronDown, ChevronLeft, ChevronRight, CloudLightning, CloudSun, Disc3, Expand, Heart, ListMusic, MapPin, Moon, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
-import { defaults,defaultStation,demos,idents,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
+import { defaults,defaultStation,demos,idents,midnightFootage,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
 import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './storage'
 import { AudioEngine,playable } from './audio'
 import { VideoPanel } from './VideoPanel'
@@ -52,7 +52,7 @@ export function App(){
   const [catalogueStation,setCatalogueStation]=useState('')
   const [query,setQuery]=useState('')
   const [playlist,setPlaylist]=useState<string>()
-  const [collapsed,setCollapsed]=useState(false)
+  const [collapsed,setCollapsed]=useState(true)
   const [hidden,setHidden]=useState(false)
   const [playing,setPlaying]=useState(false)
   const [videoOpen,setVideoOpen]=useState(false)
@@ -93,7 +93,7 @@ export function App(){
   const available=(id:string)=>stationTracks(id).filter(playable)
   const getVideo=(id:string)=>{
     const asset=assets.find(a=>a.kind==='video'&&a.target===id&&a.quality===settings.videoQuality)??assets.find(a=>a.kind==='video'&&a.target===id)
-    return (asset&&urls[asset.id])||`/media/${id}${settings.quality==='low'?'-low':''}.mp4`
+    return (asset&&urls[asset.id])||(id==='midnight'&&settings.quality==='high'?midnightFootage:undefined)
   }
   const getImage=(kind:Asset['kind'],id:string)=>{
     const asset=assets.find(a=>a.kind===kind&&a.target===id)
@@ -330,7 +330,7 @@ export function App(){
       </div>
     </header>
     <aside className={'stations glass '+(collapsed?'collapsed':'')} aria-label="Radio station selector">
-      <div className="station-caption"><span>RADIO STATIONS</span><button className="icon" aria-label={collapsed?'Expand station selector':'Collapse station selector'} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<ChevronRight size={15}/>:<ChevronLeft size={15}/>}</button></div>
+      <div className="station-caption"><span>RADIO STATIONS</span><button className="icon" aria-expanded={!collapsed} aria-label={collapsed?'Expand station selector':'Collapse station selector'} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<ChevronRight size={15}/>:<ChevronLeft size={15}/>}</button></div>
       <div className="station-list" ref={stationList}>{radioDial.map(s=><button key={s.id} className={'station '+(s.id===station?'active':'')} aria-pressed={s.id===station} aria-label={`Tune ${s.name}`} title={s.name} onClick={()=>tune(s.id)} style={{'--station-color':s.color} as CSSProperties}>
         <StationMark station={s} logo={getImage('logo',s.id)}/>
         <span className="station-text"><b>{s.name}</b><small>{stationTracks(s.id).length} tracks</small></span>
@@ -357,7 +357,7 @@ export function App(){
       {page==='Tracks'&&trackSource==='local'&&<Library tracks={trackList} query={query} play={selectTrack} assign={(id,value)=>{const t=trackList.find(t=>t.id===id);if(t)setStored(old=>[...old.filter(r=>r.id!==id),{...t,station:value}])}} importAudio={importAudio} importCatalogue={importCatalogue} favourites={favourites} toggle={heart} history={history} playlists={playlists} setPlaylists={setPlaylists} selectedPlaylist={playlist} setSelectedPlaylist={setPlaylist}/>}
       {page==='Stations'&&<><div className="toolbar"><button className={'action '+(settings.live?'selected':'')} aria-pressed={settings.live} onClick={()=>{update({live:true});if(playing&&!settings.live)tune(station)}}><Radio/> Live radio</button><button className={'action '+(!settings.live?'selected':'')} aria-pressed={!settings.live} onClick={()=>update({live:false})}><Music2/> Music player</button></div><StationPanel active={station} choose={tune} count={id=>stationTracks(id).length} logo={id=>getImage('logo',id)}/></>}
       {page==='Playlists'&&<Playlists stations={cataloguePlaylists} openStation={id=>{setCatalogueStation(id);setQuery('');setTrackSource('streaming');setPage('Tracks')}} lists={playlists} setLists={setPlaylists} open={id=>{setPlaylist(id);setTrackSource('local');setPage('Tracks')}}/>}
-      {page==='Settings'&&<Preferences s={settings} update={update} hasImportedVideo={assets.some(asset=>asset.kind==='video')}/>}
+      {page==='Settings'&&<Preferences s={settings} update={update} isYouTube={Boolean(trackId&&track.youtube)} hasImportedVideo={assets.some(asset=>asset.kind==='video')}/>}
     </Panel></AnimatePresence>}</main>
     {mode==='immersive'&&settings.immersiveInfo&&<div className="immersive-song glass"><strong>{track.title}</strong><small>{track.artist}</small></div>}
     <button className="restore action" onClick={()=>update({mode:'standard'})}>Show controls</button>
@@ -380,7 +380,7 @@ export function App(){
         <div className="progress"><small>{timeText(position)}</small><input aria-label="Track progress" type="range" min="0" max={progressDuration||1} step=".1" value={Math.min(position,progressDuration)} style={{'--fill':(progressDuration?position/progressDuration*100:0)+'%'} as CSSProperties} onChange={e=>seek(Number(e.target.value))}/><small>{timeText(progressDuration)}</small></div>
       </section>
       <section className="scenes" aria-label="Cinematic scene selector">
-        <div className="scene-strip" ref={sceneStrip}>{scenes.map((s,i)=><button className={'scene '+(i===scene?'active':'')} style={{backgroundImage:`url(${poster(s.id==='ocean'?'ocean-thumb':s.id)})`}} key={s.id} aria-pressed={i===scene} onClick={()=>setScene(i)}><span>{s.name}</span></button>)}</div>
+        <div className="scene-strip" ref={sceneStrip}>{scenes.map((s,i)=><button className={'scene '+(i===scene?'active':'')} style={{backgroundImage:`url(${poster(s.id,360)})`}} key={s.id} aria-pressed={i===scene} onClick={()=>setScene(i)}><span>{s.name}</span></button>)}</div>
         <button className="icon scene-next" title="Browse scenes" aria-label="Scroll cinematic scenes" onClick={()=>{const strip=sceneStrip.current;if(strip){const end=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-2;strip.scrollTo({left:end?0:strip.scrollLeft+strip.clientWidth,behavior:reduced?'instant':'smooth'})}}}><ChevronRight size={16}/></button>
         <button className="auto glass" aria-label="Auto Rotate" aria-pressed={settings.rotate} onClick={()=>update({rotate:!settings.rotate})}><RotateCw size={17}/><span>Auto<br/>Rotate</span><i className={settings.rotate?'on':''}/></button>
       </section>

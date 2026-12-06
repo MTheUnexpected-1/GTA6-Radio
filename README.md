@@ -58,7 +58,7 @@ Run the browser smoke suite with Vite running. It expects Chromium at `/usr/bin/
 npm run test:smoke
 ```
 
-Each scene includes a silent H.264 MP4 loop rendered from its existing artwork, with camera motion and two resolutions. Settings can switch to the smaller video. The scene poster appears while video loads, when autoplay is unavailable, or when reduced motion is enabled. Previously imported scene videos, station logos, and artwork still display when available in local storage. Live broadcasts and environmental readouts are fictional.
+Scenes use screenshots from [Rockstar’s GTA VI gallery](https://www.rockstargames.com/VI/media/screenshots). At High scene quality, Midnight Cruise uses a muted [official Lucia clip](https://www.rockstargames.com/VI/media/videos) with a screenshot fallback. Low quality uses smaller stills for the built-in scenes. Previously imported assets still display when available in local storage. Live broadcasts and environmental readouts are fictional.
 
 ## Streaming catalogue
 

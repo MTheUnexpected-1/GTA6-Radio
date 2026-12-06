@@ -64,10 +64,10 @@ export const scenes = [
   {id:'ocean',name:'Ocean Drive',area:'VICE CITY, LEONIDA',time:'7:42 PM',weather:'Partly cloudy',temp:82},
   {id:'downtown',name:'Downtown Vice City',area:'DOWNTOWN DISTRICT',time:'8:19 PM',weather:'Clear skies',temp:80},
   {id:'keys',name:'Leonida Keys',area:'OVERSEAS HIGHWAY',time:'7:28 PM',weather:'Clear skies',temp:83},
-  {id:'beach',name:'Vice Beach',area:'VICE BEACH, LEONIDA',time:'7:56 PM',weather:'Coastal breeze',temp:81},
-  {id:'glades',name:'Everglades',area:'WESTERN LEONIDA',time:'7:15 PM',weather:'Humid',temp:85},
-  {id:'storm',name:'Storm Run',area:'LEONIDA COAST',time:'9:04 PM',weather:'Thunderstorm',temp:74},
-  {id:'express',name:'Neon Expressway',area:'VICE CITY BYPASS',time:'10:27 PM',weather:'Light rain',temp:77},
+  {id:'beach',name:'Ocean Beach',area:'VICE CITY, LEONIDA',time:'7:56 PM',weather:'Coastal breeze',temp:81},
+  {id:'glades',name:'Grassrivers',area:'WESTERN LEONIDA',time:'7:15 PM',weather:'Humid',temp:85},
+  {id:'storm',name:'Vice City at Dusk',area:'VICE CITY, LEONIDA',time:'9:04 PM',weather:'Thunderstorm',temp:74},
+  {id:'express',name:'Vice City Streets',area:'VICE CITY, LEONIDA',time:'10:27 PM',weather:'Light rain',temp:77},
   {id:'midnight',name:'Midnight Cruise',area:'SOUTHERN COAST',time:'12:08 AM',weather:'Clear skies',temp:76},
 ]
 export type Track = {id:string; title:string; artist?:string; album?:string; station?:string; genre?:string; duration?:number; year?:number; artwork?:string; links?:string[]; file?:Blob; demo?:string; preview?:string; youtube?:string; youtubeUrl?:string; sourceCategory?:string; categories?:string[]; primaryStationId?:string; stationIds?:string[]; playlistIds?:string[]}
@@ -81,5 +81,20 @@ export const demos:Track[] = [
 export const idents:Track[]=demoStations.map(s=>({id:'ident-'+s.id,title:s.name+' Station ID',artist:'Vice Drive Originals',station:s.id,duration:6,demo:'/media/ident-'+s.id+'.mp3'}))
 export const defaults = {theme:'pink',neon:75,quality:'high',videoQuality:'1080p',brightness:100,saturation:105,blur:0,speed:1,rotation:45,rotate:true,crossfade:0.6,volume:.72,muted:false,low:0,mid:0,high:0,ambient:0,engine:0,rain:0,style:'waveform',intensity:80,reduced:false,grain:false,beat:true,static:false,dj:false,immersiveInfo:true,saver:30,shortcuts:true,mode:'standard',live:true}
 export type Settings = typeof defaults
-export const poster = (id:string)=>'/media/'+id+'.webp'
+const rockstarMedia='https://www.rockstargames.com/VI/_next/static/media/'
+const sceneShots: Record<string,string> = {
+  ocean:'Vice_City_06.0_tdmr3u9w84x.jpg',
+  downtown:'Vice_City_10.0f1q-xa_4q8r2.jpg',
+  keys:'Leonida_Keys_01.0zgz7tveur6y8.jpg',
+  beach:'Vice_City_05.0~r~o0jzpp4a-.jpg',
+  glades:'Grassrivers_03.14cuv-vg9orw4.jpg',
+  storm:'Vice_City_11.09paum3g942sc.jpg',
+  express:'Vice_City_09.0~ng.c8ack3fp.jpg',
+  midnight:'Vice_City_08.0bbg_xp4hqdvz.jpg',
+}
+
+export const poster = (id:string,width=1920)=>
+  `${rockstarMedia}${sceneShots[id]}?akim=1&imdensity=1&imwidth=${width}`
+
+export const midnightFootage=rockstarMedia+'Lucia_Caminos_Video_Clip.0g8.3fx84ixw..mp4'
 export const stationId = (name:string)=>name==='vice'?defaultStation:stations.find(s=>s.name.toLowerCase()===name.toLowerCase()||s.id===name)?.id ?? name
