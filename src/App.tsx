@@ -466,7 +466,7 @@ export function App(){
     window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key)
   })
   const heart=(id:string)=>setFavourites(old=>old.includes(id)?old.filter(i=>i!==id):[...old,id])
-  const navTo=(next:string)=>{setPage(next);setPlaylist(undefined);if(next==='Tracks'){setTrackSource('streaming');setCatalogueStation('')}if(next!=='Tracks')setQuery('')}
+  const navTo=(next:string)=>{setGalleryOpen(false);if(next===page&&next!=='Radio')next='Radio';setPage(next);setPlaylist(undefined);if(next==='Tracks'){setTrackSource('streaming');setCatalogueStation('')}if(next!=='Tracks')setQuery('')}
   const importAudio=async(files:File[])=>{
     try{
       const items=await Promise.all(files.map(localTrack))
@@ -496,6 +496,7 @@ export function App(){
   ].filter((source):source is string=>Boolean(source))
   const mode=page==='Radio'?settings.mode:'standard'
   const progressDuration=trackId?(duration||track.duration||0):0
+  useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){setGalleryOpen(false);setVideoOpen(false);setPage('Radio')}};window.addEventListener('keydown',close);return ()=>window.removeEventListener('keydown',close)},[])
   const showOverlay=page!=='Radio'
   const showPlaybackTip=!showOverlay&&!tipDismissed&&!hidden
   
@@ -509,7 +510,7 @@ export function App(){
       <div className="top-controls">
         <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} aria-current={page===name?'page':undefined} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}</nav>
         <label className="search"><Search size={15}/><input ref={search} aria-label="Search songs, artists or stations" placeholder="Search songs, artists or stations…" value={query} onChange={e=>{setQuery(e.target.value);setPage('Tracks');setPlaylist(undefined)}} onKeyDown={e=>{if(e.key==='Enter')setPage('Tracks')}}/><kbd>/</kbd></label>
-        <button className="icon top-tool gallery-toggle" aria-label="Gallery" title="Gallery" aria-expanded={galleryOpen} onClick={()=>setGalleryOpen(v=>!v)}><ListMusic size={17}/></button><button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
+        <button className="icon top-tool gallery-toggle" aria-label="Gallery" title="Gallery" aria-expanded={galleryOpen} onClick={()=>{setPage('Radio');setGalleryOpen(v=>!v)}}><ListMusic size={17}/></button><button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
       </div>
     </header>
     {galleryOpen&&<section className="scenes gallery-popover glass" aria-label="Cinematic scene selector" style={{flexDirection:'column',gap:6,height:'auto',minHeight:0}}>
