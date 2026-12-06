@@ -523,3 +523,36 @@ nav button[aria-current="page"],
 .panel .action,.panel .filters button,.panel .toolbar select{border-radius:10px;min-height:34px}
 .panel .toolbar{gap:8px;flex-wrap:wrap}
 @media(max-width:760px){.overlay,.overlay.settings-overlay,.overlay:not(.settings-overlay),.mode-compact .overlay{top:124px;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:8}.panel,.settings-overlay .panel{padding:0 12px 16px;border-radius:16px}.panel header,.settings-overlay .panel header{padding:12px 0;margin-bottom:12px}.panel h1{font-size:23px}.panel .track-row{padding:10px 3px;gap:6px;flex-wrap:wrap}.panel .action,.panel .filters button{min-height:38px}.panel header .icon{width:44px;height:44px}}
+
+/* Vice City sunset console */
+:root{--vice-edge:color-mix(in srgb,var(--accent),#ffb18b 25%);--vice-glass:linear-gradient(120deg,#36142ed9,#160e25e8 60%,#301329d9)}
+.topbar,.player,.stations,.vice-environment,.gallery-popover,.panel{background:var(--vice-glass);border:1px solid color-mix(in srgb,var(--vice-edge),transparent 32%);box-shadow:0 0 18px color-mix(in srgb,var(--accent),transparent 84%),inset 0 0 18px #ff7aa00a,0 8px 32px #08041466}
+.topbar nav button.active{border-color:var(--accent);background:linear-gradient(135deg,#ff398b40,#b44cf326);box-shadow:0 0 14px #ff38974d,inset 0 0 9px #ff79b440}
+.topbar .brand-logo{transform:scale(1.35)!important}
+.player .play{background:linear-gradient(145deg,#ff4cae,#9b185e);color:white;border:1px solid #ffb6e0;box-shadow:0 0 16px #ff239c88}
+.station.active{background:linear-gradient(135deg,#ff4a9c40,#a62eab44)}
+.vice-environment{display:flex;align-items:center;gap:0;max-width:none!important;width:auto;padding:12px 16px;top:100px;border-radius:16px;text-align:left}
+.vice-environment .location,.vice-condition{display:flex;align-items:center;gap:9px;padding:0 15px;min-width:0}
+.vice-environment .location{padding-left:0}.vice-condition{border-left:1px solid #ffd1ed45}.vice-condition:last-child{padding-right:0}
+.vice-environment svg{color:var(--accent);flex:none}.vice-condition:last-child svg{color:#ffd28a}
+.vice-environment b{display:block;font-size:14px;white-space:nowrap}.vice-environment small{display:block;font-size:11px;color:#f2c4e2;white-space:nowrap}
+.vice-now{position:absolute;left:clamp(110px,13vw,250px);top:42%;transform:translateY(-35%);display:flex;align-items:center;gap:24px;max-width:70vw;pointer-events:none;text-shadow:0 3px 18px #09030f,0 2px 6px #09030f}
+.vice-cover{width:clamp(125px,16vw,245px);aspect-ratio:1;flex:none;border-radius:22px;overflow:hidden;border:1px solid #ffb1dc;box-shadow:0 0 28px #ff449944,0 12px 35px #0007}
+.vice-cover .album{width:100%;height:100%;object-fit:cover;border-radius:0}
+.vice-now-copy{min-width:0;max-width:44vw}.vice-now-copy>small{color:var(--accent);font-weight:700;letter-spacing:.16em;font-size:12px}
+.vice-now h1{font-family:"Barlow Condensed",Outfit,sans-serif;font-style:italic;font-size:clamp(30px,4vw,66px);line-height:1.04;margin:8px 0;overflow-wrap:anywhere}
+.vice-now p{font-size:clamp(16px,2vw,28px);margin:0 0 8px}.vice-now-copy>b{color:var(--accent);font-size:18px}
+.vice-spectrum{display:flex;align-items:end;gap:4px;height:42px;margin-top:12px}.vice-spectrum i{width:4px;background:linear-gradient(#ffb18b,var(--accent));border-radius:2px;transform-origin:bottom;opacity:.85}.vice-spectrum.moving i{animation:equalizer .65s alternate infinite}
+.mode-cruise .vice-now,.mode-immersive .vice-now,.sleeping .vice-now,.sleeping .vice-environment{display:none}
+.panel h1{font-family:"Barlow Condensed",Outfit,sans-serif;font-style:italic;font-size:34px}.panel .selected{border-color:var(--accent);background:#ff429c26}
+@media(min-width:761px){.topbar{border-radius:20px}.player{border-radius:22px}.stations{border-radius:22px}.vice-environment{top:94px}.has-playback-tip .vice-environment{top:150px}}
+@media(max-width:760px){
+ .vice-environment,.has-playback-tip .vice-environment{top:124px;left:8px;right:8px;width:auto;max-height:none;justify-content:space-between;padding:9px 10px;border-radius:13px}
+ .vice-environment .location,.vice-condition{padding:0 7px;gap:5px}.vice-environment .location{padding-left:0}.vice-environment svg{width:15px;height:15px}.vice-environment b{font-size:12px}.vice-environment small{font-size:9px;max-width:25vw;overflow:hidden;text-overflow:ellipsis}
+ .stations,.has-playback-tip .stations{top:185px;max-height:28dvh}.station-list{max-height:calc(28dvh - 55px)}
+ .vice-now{left:65px;right:12px;top:42%;max-width:none;gap:12px;transform:translateY(-50%)}
+ .vice-cover{width:clamp(76px,24vw,110px);border-radius:13px}.vice-now-copy{max-width:none}.vice-now h1{font-size:clamp(21px,6vw,32px);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.vice-now p{font-size:14px}.vice-now-copy>b{font-size:13px}.vice-now-copy>small{font-size:9px}.vice-spectrum{height:24px;gap:3px;margin-top:5px}.vice-spectrum i{width:3px;max-height:24px}
+ .player{border-radius:18px}.panel h1{font-size:27px}
+}
+@media(max-height:650px){.vice-now{display:none}}
+@media(prefers-reduced-motion:reduce){.vice-spectrum i{animation:none!important}}
