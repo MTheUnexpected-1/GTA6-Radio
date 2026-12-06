@@ -1,5 +1,6 @@
 import { Palmtree, Waves, AudioLines, Mic2, Guitar, Zap } from 'lucide-react'
 import catalogueStations from './catalogue-stations.json'
+import gallery from './viced-gallery.json'
 
 const demoStations = [
   { id:'vice', name:'Vice City FM', genre:'Pop · Synth · 80s', color:'#ff55b8', icon:Palmtree },
@@ -60,16 +61,12 @@ export const radioDial = [
 ]
 export const collectionIncludes=(track:Track,id:string)=>id===''||Boolean(track.stationIds?.includes(id)||track.playlistIds?.includes(id))
 export const defaultStation = 'vice-city-fm'
-export const scenes = [
-  {id:'ocean',name:'Ocean Drive',area:'VICE CITY, LEONIDA',time:'7:42 PM',weather:'Partly cloudy',temp:82},
-  {id:'downtown',name:'Downtown Vice City',area:'DOWNTOWN DISTRICT',time:'8:19 PM',weather:'Clear skies',temp:80},
-  {id:'keys',name:'Leonida Keys',area:'OVERSEAS HIGHWAY',time:'7:28 PM',weather:'Clear skies',temp:83},
-  {id:'beach',name:'Ocean Beach',area:'VICE CITY, LEONIDA',time:'7:56 PM',weather:'Coastal breeze',temp:81},
-  {id:'glades',name:'Grassrivers',area:'WESTERN LEONIDA',time:'7:15 PM',weather:'Humid',temp:85},
-  {id:'storm',name:'Port Gellhorn',area:'LEONIDA GULF COAST',time:'7:55 PM',weather:'Partly cloudy',temp:76},
-  {id:'express',name:'Neon Fuel Stop',area:'VICE CITY, LEONIDA',time:'10:27 PM',weather:'Light rain',temp:77},
-  {id:'midnight',name:'Midnight Cruise',area:'SOUTHERN COAST',time:'12:08 AM',weather:'Clear skies',temp:76},
-]
+export const galleryAlbums = Object.entries(gallery).map(([id,images])=>({id,name:id.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()),images}))
+export const scenes = galleryAlbums.flatMap(album=>album.images.map((url,index)=>({id:album.id+'-'+index,name:url.split('/').pop()!.replace(/\.webp$/,'').replace(/-/g,' '),area:album.name,time:'',weather:'Gallery',temp:0,url,album:album.id})))
+// Start with scenery, then shuffle the remaining catalogue once per session.
+const first=scenes.findIndex(s=>s.album==='locations'); if(first>0) [scenes[0],scenes[first]]=[scenes[first],scenes[0]]
+for(let i=scenes.length-1;i>1;i--){const j=1+Math.floor(Math.random()*i);[scenes[i],scenes[j]]=[scenes[j],scenes[i]]}
+const galleryById=new Map(scenes.map(s=>[s.id,s.url]))
 export type Track = {id:string; title:string; artist?:string; album?:string; station?:string; genre?:string; duration?:number; year?:number; artwork?:string; links?:string[]; file?:Blob; demo?:string; preview?:string; externalAudio?:string; youtube?:string; youtubeUrl?:string; youtubeClip?:{start:number;end?:number}; sourceCategory?:string; categories?:string[]; primaryStationId?:string; stationIds?:string[]; playlistIds?:string[]}
 export type Asset = {id:string; kind:'video'|'art'|'logo'; target:string; file:Blob; name:string; quality?:string}
 export type Playlist = {id:string; name:string; tracks:string[]}
@@ -263,20 +260,5 @@ export const compilationAds:Track[]=adChapters.map(([start,title],index)=>{
 
 export const defaults = {theme:'pink',neon:75,quality:'high',videoQuality:'1080p',brightness:100,saturation:105,blur:0,speed:1,rotation:45,rotate:true,crossfade:0.6,volume:.72,muted:false,low:0,mid:0,high:0,ambient:0,engine:0,rain:0,style:'waveform',intensity:80,reduced:false,grain:false,beat:true,static:false,radioAds:true,experimentalRadio:true,dj:false,immersiveInfo:true,saver:30,shortcuts:true,mode:'standard',live:true}
 export type Settings = typeof defaults
-const rockstarMedia='https://www.rockstargames.com/VI/_next/static/media/'
-const sceneShots: Record<string,string> = {
-  ocean:'Vice_City_24.0r9tor5-x.p75.jpg',
-  downtown:'Vice_City_27.0d2e~w_r93hmh.jpg',
-  keys:'Leonida_Keys_01.0zgz7tveur6y8.jpg',
-  beach:'Vice_City_05.0~r~o0jzpp4a-.jpg',
-  glades:'Grassrivers_04.01ckpqbhxyz76.jpg',
-  storm:'Port_Gellhorn_06.13ghhmb440r6e.jpg',
-  express:'Vice_City_22.0--9jlb822n~g.jpg',
-  midnight:'Vice_City_08.0bbg_xp4hqdvz.jpg',
-}
-
-export const poster = (id:string,width=1920)=>
-  `${rockstarMedia}${sceneShots[id]}?akim=1&imdensity=1&imwidth=${width}`
-
-export const midnightFootage=rockstarMedia+'Lucia_Caminos_Video_Clip.0g8.3fx84ixw..mp4'
+export const poster = (id:string,_width=1920)=>galleryById.get(id)??scenes[0].url
 export const stationId = (name:string)=>name==='vice'?defaultStation:stations.find(s=>s.name.toLowerCase()===name.toLowerCase()||s.id===name)?.id ?? name
