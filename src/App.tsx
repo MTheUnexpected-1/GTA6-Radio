@@ -571,7 +571,8 @@ export function App(){
         <button className="icon scene-next" title="Browse scenes" aria-label="Scroll cinematic scenes" onClick={()=>{const strip=sceneStrip.current;if(strip){const end=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-2;strip.scrollTo({left:end?0:strip.scrollLeft+strip.clientWidth,behavior:reduced?'instant':'smooth'})}}}><ChevronRight size={16}/></button>
         <button className="auto glass" aria-label="Auto Rotate" aria-pressed={settings.rotate} onClick={()=>update({rotate:!settings.rotate})}><RotateCw size={17}/><span>Auto<br/>Rotate</span><i className={settings.rotate?'on':''}/></button>
       </section>
-      <footer className="site-policies" aria-label="Site links">
+      <footer className="site-policies" style={{flexWrap:"wrap",rowGap:4}} aria-label="Site links">
+        <a href="/credits.html" target="_blank" rel="noopener noreferrer">Credits</a>
         <a href="/listening.html">Listening guide</a>
         <a href="/terms.html" target="_blank" rel="noopener">Terms of Service</a>
         <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
