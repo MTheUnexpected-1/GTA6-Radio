@@ -427,3 +427,8 @@ nav button[aria-current="page"],
  .player .progress{grid-column:1/-1}
  .player .volume{max-width:clamp(48px,calc((100vw - 1000px)/2),124px)}
 }
+
+/* Larger artwork with dark background blended into the cinematic header. */
+.brand-logo{width:clamp(64px,6vw,92px);aspect-ratio:1;object-fit:cover;clip-path:inset(15% round 12px);transform:scale(1.35);mix-blend-mode:screen;flex:none}
+.settings-grid{align-items:start}.advanced-preferences summary{cursor:pointer;color:var(--accent);font-weight:700;padding:12px 0}.advanced-preferences[open] summary{margin-bottom:12px}.advanced-preferences .local-audio-settings{min-width:0}
+@media(max-width:760px){.brand-logo{width:44px;transform:scale(1.25)}.settings-grid{grid-template-columns:minmax(0,1fr)}}
