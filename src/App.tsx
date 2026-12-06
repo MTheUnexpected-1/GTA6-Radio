@@ -40,6 +40,8 @@ function playbackTipDismissed(){
 }
 
 
+type ShuffleQueue={key:string;played:string[];cursor:number;remaining:string[]}
+
 export function App(){
   const [notice,setNotice]=useState('')
   const [tipDismissed,setTipDismissed]=useState(playbackTipDismissed)
@@ -94,6 +96,7 @@ export function App(){
   const [videoOpen,setVideoOpen]=useState(false)
   const [trackId,setTrackId]=useState('')
   const [shuffle,setShuffle]=useState(true)
+  const shuffleQueue=useRef<ShuffleQueue | undefined>(undefined)
   const [repeat,setRepeat]=useState(false)
   const [position,setPosition]=useState(0)
   const [duration,setDuration]=useState(0)
@@ -104,7 +107,7 @@ export function App(){
   const [engine]=useState(()=>new AudioEngine())
   const booted=useRef(false)
   const unavailableAd=useRef<()=>boolean>(()=>false)
-  const adBreak=useRef<{next:Track;ad:Track;remaining:number}|undefined>(undefined)
+  const adBreak=useRef<{next:Track;ad:Track;remaining:number;onNextStarted?:()=>void}|undefined>(undefined)
   const trialLast=useRef('')
   const trialPool=useRef<string[]>([])
   const stationRecent=useRef(new Map<string,string[]>())
@@ -246,11 +249,12 @@ export function App(){
     if(!operation)fallback()
     else void operation.catch(fallback)}catch{fallback()}
   }
-  const begin=async(t:Track,at=0,tuning=false,quiet=false)=>{
+  const begin=async(t:Track,at=0,tuning=false,quiet=false,onStarted?:()=>void)=>{
     const token=++transition.current
     try{
       const started=await engine.play(t,at,settings,tuning)
       if(!started||token!==transition.current)return false
+      onStarted?.()
       const continuing=at>0&&t.id===trackId&&booted.current
       const musical=!t.id.startsWith('ident-')&&!t.id.startsWith('ad-')
       if(!continuing)listening.current=musical?{id:t.id,last:at,elapsed:0}:undefined
@@ -275,7 +279,7 @@ export function App(){
     const pending=adBreak.current
     if(advance&&pending&&pending.remaining>0&&settings.live&&settings.radioAds&&adQueue.length){
       const ad=drawAd()
-      const current={next:pending.next,ad,remaining:pending.remaining-1}
+      const current={...pending,ad,remaining:pending.remaining-1}
       adBreak.current=current
       setVideoOpen(false)
       void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
@@ -285,14 +289,14 @@ export function App(){
     if(!current)return
     if(advance&&settings.experimentalRadio&&settings.live&&!current.ad.externalAudio&&station!=='symphony-fm'){
       const ad=drawTrial()
-      const pending={next:current.next,ad,remaining:0}
+      const pending={...current,ad,remaining:0}
       adBreak.current=pending
       clipClock.current.set(station,0)
       void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===pending)finishAd()})
       return
     }
     adBreak.current=undefined
-    void begin(current.next)
+    void begin(current.next,0,false,false,current.onNextStarted)
   }
   unavailableAd.current=()=>{
     if(!adBreak.current?.ad.youtube)return false
@@ -306,6 +310,7 @@ export function App(){
       stationPositions.current.set(station,{id:track.id,offset:engine.media?.currentTime??0})
     }
     adBreak.current=undefined
+    shuffleQueue.current=undefined
     adTick.current=undefined
     setStation(id);setCatalogueStation(id);setTrackSource('streaming');setQueue([]);update({live:true})
     const list=available(id)
@@ -325,12 +330,14 @@ export function App(){
     const picked=trackList.find(t=>t.id===id)
     if(!picked||!playable(picked))return
     adBreak.current=undefined
+    shuffleQueue.current=undefined
     update({live:false});setQueue(list)
     if(picked.station&&stations.some(s=>s.id===picked.station))setStation(picked.station)
     void begin(picked)
   }
   const startStream=(selection:Track,list:Track[])=>{
     adBreak.current=undefined
+    shuffleQueue.current=undefined
     setQueue(list.map(t=>t.id))
     const id=catalogueStation&&collectionIncludes(selection,catalogueStation)?catalogueStation:selection.primaryStationId??selection.stationIds?.[0]
     if(id!==undefined)setStation(id)
@@ -416,7 +423,36 @@ export function App(){
     const recent=(stationRecent.current.get(station)??[]).slice(0,Math.min(windows[station]??10,Math.max(0,list.length-1)))
     const fresh=alternatives.filter(t=>!recent.includes(t.id))
     const candidates=fresh.length?fresh:alternatives
-    const next=experimental&&candidates.length?candidates[Math.floor(Math.random()*candidates.length)]:shuffle&&alternatives.length?alternatives[Math.floor(Math.random()*alternatives.length)]:list[(index+direction+list.length)%list.length]
+    let next=list[(index+direction+list.length)%list.length]
+    let onNextStarted:(()=>void)|undefined
+    if(shuffle){
+      const ids=[...new Set(list.map(t=>t.id))]
+      const key=JSON.stringify(ids)
+      let current=shuffleQueue.current
+      if(current?.key!==key||current.played[current.cursor]!==track.id){
+        current={key,played:index<0?[]:[track.id],cursor:index<0?-1:0,remaining:ids.filter(id=>id!==track.id)}
+        shuffleQueue.current=current
+      }
+      const cursor=current.cursor+direction
+      if(cursor<0)return
+      const known=current.played[cursor]
+      let updated={...current,cursor}
+      if(known){
+        next=list.find(t=>t.id===known)!
+      }else{
+        // Draw only when reaching the end of the established playback order.
+        const remaining=current.remaining.length?current.remaining:ids
+        const eligible=remaining.filter(id=>id!==track.id)
+        const preferred=experimental?eligible.filter(id=>!recent.includes(id)):[]
+        const pool=preferred.length?preferred:eligible
+        const id=pool[Math.floor(Math.random()*pool.length)]??ids[0]
+        next=list.find(t=>t.id===id)!
+        updated={...updated,played:[...current.played,id],remaining:remaining.filter(item=>item!==id)}
+      }
+      onNextStarted=()=>{if(shuffleQueue.current===current)shuffleQueue.current=updated}
+    }else if(experimental&&candidates.length){
+      next=candidates[Math.floor(Math.random()*candidates.length)]
+    }
     if(!next)return
     // Approximate the published game weight curves at song boundaries.
     const elapsed=adClock.current.get(station)??0
@@ -436,7 +472,7 @@ export function App(){
       const count=station==='flash-fm'?3:station==='symphony-fm'?1:2
       const ad=drawAd()
       setVideoOpen(false)
-      const current={next,ad,remaining:count-1}
+      const current={next,ad,remaining:count-1,onNextStarted}
       adBreak.current=current
       void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
       return
@@ -448,13 +484,13 @@ export function App(){
         const ad=drawTrial()
         clipClock.current.set(station,0)
         stationSongs.current.set(station,0)
-        const current={next,ad,remaining:0}
+        const current={next,ad,remaining:0,onNextStarted}
         adBreak.current=current;setVideoOpen(false)
         void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
         return
       }
     }
-    void begin(next)
+    void begin(next,0,false,false,onNextStarted)
   }
   engine.onEnd=()=>skip(1,true)
   // Seeking in YouTube can clear its end boundary; keep the break bounded.
@@ -602,7 +638,7 @@ export function App(){
         <div className="song"><span>{track.externalAudio?'Experimental radio':isAd?'Commercial break':activeStation.name}</span><strong>{trackId?track.title:available(station).length?'Ready to tune':'Audio unavailable'}</strong><small>{trackId?(track.artist??'Unknown artist'):'Browse the station playlist'}{track.youtube?<> · <a href={track.youtubeUrl||`https://www.youtube.com/watch?v=${track.youtube}`} target="_blank" rel="noreferrer" aria-label="Open this track in YouTube">YouTube</a></>:track.preview&&<> · {track.links?.[0]?<a href={track.links[0]} target="_blank" rel="noreferrer">Apple Music preview</a>:'Apple Music preview'}</>}</small></div>
         <button className={'icon favourite '+(favourites.includes(track.id)?'accent':'')} disabled={isAd} aria-label="Favourite current track" aria-pressed={favourites.includes(track.id)} onClick={()=>heart(track.id)}><Heart size={21} fill={favourites.includes(track.id)?'currentColor':'none'}/></button>
         <div className="transport">
-          <button className={'icon optional '+(shuffle?'accent':'')} aria-label="Shuffle" aria-pressed={shuffle} title="Shuffle radios and playlists" onClick={()=>setShuffle(!shuffle)}><Shuffle size={17}/></button>
+          <button className={'icon optional '+(shuffle?'accent':'')} aria-label="Shuffle" aria-pressed={shuffle} title="Shuffle radios and playlists" onClick={()=>{shuffleQueue.current=undefined;setShuffle(!shuffle)}}><Shuffle size={17}/></button>
           <button className="icon" aria-label="Previous track" onClick={()=>skip(-1)}><SkipBack size={21} fill="currentColor"/></button>
           <button className="play" style={{background:'linear-gradient(145deg,#e943a4,#a52470)',color:'#fff',border:'2px solid #ffc3e9',boxShadow:'0 0 18px #ff239c66',WebkitTapHighlightColor:'transparent',transition:'none'}} aria-label={playing?'Pause':'Play'} onClick={e=>{e.currentTarget.blur();toggle()}}>{playing?<Pause fill="currentColor" size={25}/>:<Play fill="currentColor" size={24}/>}</button>
           <button className="icon" aria-label="Next track" onClick={()=>skip(1)}><SkipForward size={21} fill="currentColor"/></button>
