@@ -77,7 +77,7 @@ export function App(){
   const unavailableAd=useRef<()=>boolean>(()=>false)
   const adBreak=useRef<{next:Track;ad:Track}|undefined>(undefined)
   const songsUntilAd=useRef(1)
-  const nextAd=useRef(0)
+  const nextAd=useRef<number|undefined>(undefined)
   const offset=useRef(0)
   const stationPositions=useRef(new Map<string,{id:string;offset:number}>())
   const transition=useRef(0)
@@ -312,7 +312,9 @@ export function App(){
     if(!next)return
     if(automatic&&settings.live&&settings.radioAds&&adQueue.length&&!track.id.startsWith('ident-')&&--songsUntilAd.current<=0){
       songsUntilAd.current=3
-      const ad=adQueue[nextAd.current++%adQueue.length]
+      const index=nextAd.current??(adClips.length?0:Math.floor(Math.random()*adQueue.length))
+      const ad=adQueue[index%adQueue.length]
+      nextAd.current=index+1
       const current={next,ad}
       adBreak.current=current
       void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})

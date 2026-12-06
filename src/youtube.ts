@@ -60,14 +60,14 @@ export class YouTubePlayback {
     const player=this.player
     const clip=this.clip
     const start=clip?.start??0
-    const length=clip?clip.end-clip.start:undefined
+    const length=clip?.end===undefined?undefined:clip.end-start
     return {
       get currentTime(){
         const time=Math.max(0,(player?.getCurrentTime?.()??0)-start)
         return length===undefined?time:Math.min(length,time)
       },
       set currentTime(value:number){player?.seekTo(value+start,true)},
-      get duration(){return length??player?.getDuration?.()??0},
+      get duration(){return length??Math.max(0,(player?.getDuration?.()??0)-start)},
       src:'youtube',
     }
   }
