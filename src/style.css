@@ -752,3 +752,10 @@ nav button[aria-current="page"],
   .account-navigation button { flex: 1 1 calc(50% - 8px); }
   .account-page .account-heading { align-items: flex-start; }
 }
+
+.account-dialog .account-option { display: flex; align-items: flex-start; gap: 10px; }
+.account-dialog .account-option input { width: auto; margin-top: 4px; accent-color: #ff9bd5; }
+.account-option small { display: block; color: #dcc5d7; }
+.account-device-list li { justify-content: flex-start; border-top: 1px solid #784f703d; padding-block: 10px; }
+.account-device-list li > div { min-width: 0; }
+.account-device-list .account-linked { display: inline; margin-inline-start: 8px; font-size: 13px; }

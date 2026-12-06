@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, Check, Cloud, KeyRound, Link2, Shield, UserRound, X } from 'lucide-react'
+import { ArrowLeft, Check, Cloud, History, KeyRound, Link2, Shield, UserRound, X } from 'lucide-react'
 import type { Factor, PasskeyListItem } from '@supabase/supabase-js'
 import { productionOrigin, result, supabase, verifyCurrentPassword, type AccountSession } from './auth'
+
+import { AccountActivity } from './AccountActivity'
 
 const auth = supabase.auth
 const providers = { google: 'Google', discord: 'Discord', github: 'GitHub' } as const
@@ -12,6 +14,7 @@ const linkReturnKey = 'radio-account-link-return'
 const sections = [
   { id: 'profile', label: 'Profile', icon: UserRound },
   { id: 'security', label: 'Security', icon: Shield },
+  { id: 'activity', label: 'Activity', icon: History },
   { id: 'cloud', label: 'Cloud library', icon: Cloud },
 ] as const
 
@@ -44,8 +47,7 @@ export function AccountControl({ onSync }: {
   const [factors, setFactors] = useState<Factor[]>([])
   const [passkeys, setPasskeys] = useState<PasskeyListItem[] | null>(null)
   const [setup, setSetup] = useState<{ id: string; qr: string; secret: string }>()
-  const [notifications, setNotifications] = useState<{ id: number; event: string; created_at: string }[]>([])
-  const [notificationError, setNotificationError] = useState(false)
+  const [signOutAfterPassword, setSignOutAfterPassword] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const passkeyAvailable = window.isSecureContext && !!window.PublicKeyCredential && location.origin === productionOrigin
@@ -81,7 +83,7 @@ export function AccountControl({ onSync }: {
     setCode('')
     setSetup(undefined)
     setPasskeys(null)
-    setNotifications([])
+    setSignOutAfterPassword(false)
     setFactorId('')
     setPasswordSet(null)
     setSignInEmail('')
@@ -135,19 +137,6 @@ export function AccountControl({ onSync }: {
   }, [open, accountId, checked, verified, passkeyAvailable, recovery])
 
   useEffect(() => {
-    if (!open || !accountId || !checked || !verified || recovery || busy) return
-    let current = true
-    void supabase.from('radio_security_notifications').select('id,event,created_at')
-      .eq('user_id', accountId).order('created_at', { ascending: false }).limit(15)
-      .then(({ data, error }) => {
-        if (!current) return
-        setNotificationError(!!error)
-        if (data) setNotifications(data)
-      })
-    return () => { current = false }
-  }, [open, accountId, checked, verified, recovery, busy])
-
-  useEffect(() => {
     if (!open || !session || !verified || recovery || section !== 'security') return
     let current = true
     setPasswordStatusError(false)
@@ -187,6 +176,7 @@ export function AccountControl({ onSync }: {
     setPassword('')
     setConfirmPassword('')
     setCurrentPassword('')
+    setSignOutAfterPassword(false)
     setError('')
     setMessage('')
     dialog.current?.scrollTo({ top: 0 })
@@ -316,13 +306,22 @@ export function AccountControl({ onSync }: {
                     setCurrentPassword('')
                     setPasswordSet(true)
                     setRecovery(false)
-                    setMessage('Password saved.')
+                    setSignOutAfterPassword(false)
+                    if (signOutAfterPassword) {
+                      const { error } = await auth.signOut({ scope: 'global' })
+                      if (error) throw new Error('Password saved. Signing out of all devices failed. Retry from Activity.')
+                      setMessage('Password saved. You’ve been signed out. Sign in with your new password.')
+                    } else setMessage('Password saved.')
                   })
                 }}>
                   {!recovery && passwordSet && <label>Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} required/></label>}
                   <label>New password<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={event => setPassword(event.target.value)} required/></label>
                   <label>Confirm new password<input type="password" autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required/></label>
                   {confirmPassword && password !== confirmPassword && <p role="status">Passwords must match.</p>}
+                  <label className="account-option">
+                    <input type="checkbox" checked={signOutAfterPassword} onChange={event => setSignOutAfterPassword(event.target.checked)}/>
+                    <span>Sign out of all devices after saving<small>This includes the device you’re using now.</small></span>
+                  </label>
                   <button className="account-primary" disabled={password.length < 8 || password !== confirmPassword || (!recovery && passwordSet === true && !currentPassword)}>Save password</button>
                 </form>}
                 {!recovery && !session.user.email && <p>Add and confirm a sign-in email to use a password.</p>}
@@ -385,15 +384,12 @@ export function AccountControl({ onSync }: {
                 setSetup({ id: factor.id, qr: factor.totp.qr_code, secret: factor.totp.secret })
               })}>Add authenticator</button>}
               </section>
-              <section className="account-card">
-                <h3>Security notifications</h3>
-                {notificationError ? <p>Security notifications are temporarily unavailable.</p>
-                  : notifications.length ? <ul className="account-activity">{notifications.map(notification => <li key={notification.id}>
-                    <strong>{notification.event}</strong><time dateTime={notification.created_at}>{new Date(notification.created_at).toLocaleString()}</time>
-                  </li>)}</ul> : <p>No recent account security changes.</p>}
-              </section>
             </>}
           </>}
+          {accountPage && section === 'activity' && <AccountActivity key={accountId} onSignOutAll={() => void run(async () => {
+            result(await auth.signOut({ scope: 'global' }))
+            setMessage('You’ve been signed out. Other devices will need to sign in again.')
+          })}/>}
           {session ? <button className="account-signout" onClick={() => void run(async () => {
             result(await auth.signOut({ scope: 'local' }))
             setRecovery(false)
