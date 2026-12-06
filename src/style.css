@@ -493,3 +493,16 @@ nav button[aria-current="page"],
  .cinema:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,#32203c,#100b18 75%)}
  .vignette{background:linear-gradient(180deg,#100b1844,transparent 30%,transparent 55%,#100b18bb)}
 }
+
+@media(min-width:761px){
+ .topbar{height:70px;gap:12px;padding:0 12px}
+ .topbar .brand{height:64px;width:88px;flex-basis:88px}
+ .topbar .brand>span{width:76px!important;height:76px}
+ .topbar .top-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,24%) 38px;gap:16px}
+ .topbar nav{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+ .topbar nav button{width:100%;justify-content:center;min-height:44px;font-size:14px;gap:8px;padding:0 8px}
+ .topbar .search{width:100%;max-width:none;margin:0;min-width:0}
+ .environment{top:94px;max-width:min(320px,30vw)}
+ .environment .location b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+ .has-playback-tip .environment{top:150px}
+}
