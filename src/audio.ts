@@ -28,7 +28,7 @@ export class AudioEngine {
   playing=false
   onEnd=()=>{}
   private build(){
-    if(this.context)return
+    if(this.context)return this.context
     const c=this.context=new AudioContext()
     this.analyser=c.createAnalyser()
     this.analyser.fftSize=512
@@ -45,6 +45,7 @@ export class AudioEngine {
       el.onended=()=>{if(index===this.current&&this.playing)this.onEnd()}
       return {el,gain,token:0}
     })
+    return c
   }
   private setupAmbience(){
     const c=this.context!
@@ -69,10 +70,10 @@ export class AudioEngine {
   }
   prepareAdPlayback(source:string){
     if(this.context||typeof AudioContext==='undefined')return
-    this.build()
+    const context=this.build()
     const deck=this.decks[1]
     deck.el.src=source
-    void this.context?.resume().catch(()=>{})
+    void context.resume().catch(()=>{})
     // Prime the silent deck in the same user gesture that starts the station.
     void deck.el.play().then(()=>{
       if(!deck.token)deck.el.pause()
@@ -90,8 +91,7 @@ export class AudioEngine {
       return true
     }
     this.youtube.pause();this.usingYouTube=false
-    this.build()
-    const c=this.context!
+    const c=this.build()
     const n=++this.version
     if(this.pending)this.clear(this.pending)
     const old=this.decks[this.current]
