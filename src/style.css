@@ -650,3 +650,8 @@ nav button[aria-current="page"],
  .player .transport .icon:not(.play):active,.player .favourite:active{background:#ffffff12}
  .player button{-webkit-tap-highlight-color:transparent}
 }
+
+/* Stateless skip controls must never retain a filled tile. */
+.player .transport button[aria-label="Next track"],.player .transport button[aria-label="Previous track"]{background:transparent!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent}
+.player .transport button[aria-label="Next track"]:focus-visible,.player .transport button[aria-label="Previous track"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:760px){.player .transport button.icon,.player .favourite{background:transparent!important;box-shadow:none!important}.player .transport button.icon:not(.accent){color:#c6b7c8}.player .transport button.icon.accent{color:var(--accent)}}
