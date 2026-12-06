@@ -1,4 +1,4 @@
-# Vice Drive FM
+# Leonida Airwaves
 
 An unofficial GTA VI-inspired cinematic radio app. React, TypeScript and Vite run the experience locally. Tailwind CSS supplies the styling foundation, with custom cinematic styling, Framer Motion and Lucide icons. Preferences and local audio are stored in IndexedDB under the current browser origin.
 
@@ -23,7 +23,8 @@ The production build is written to `dist/`. The production preview runs at the U
 ## Use the radio
 
 - **Radio** displays the chase-camera backdrop, scene selector and music player. Switch scenes without interrupting music. The automatic rotation toggle uses the interval in Settings.
-- **Radio ads** are original fictional spots that play between songs in Live Radio. Switch them off under Settings → Audio.
+- **Radio ads** play locally imported recordings between songs in Live Radio. Import clips or switch ads off under Settings → Audio.
+- **Background audio** uses the browser’s native media player for local audio and supported previews. Enable it under Settings → Audio. Browser and OS support vary.
 - **Stations** tunes the catalogue station playlists. Each station queues only its playable recordings and remembers its position while another station is playing. Songs with no available audio still appear in the station playlist.
 - **Tracks** imports local audio, searches catalogue metadata, filters by artist, album, genre or station, assigns stations, adds tracks to playlists, and shows favourites or recent listening history. Playing a specific row starts music player mode with the filtered tracks as the queue.
 - **Settings** controls themes, neon, video, audio, equalizer, ambience, visualization, shortcuts, display modes and preference backups. Escape returns from Immersive or Cruise to the standard radio. A visible **Show controls** button also restores the full interface.

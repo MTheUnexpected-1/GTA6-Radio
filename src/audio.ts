@@ -16,6 +16,9 @@ export class AudioEngine {
   private latestSettings?:Settings
   private youtube=new YouTubePlayback(()=>this.onEnd())
   private usingYouTube=false
+  private native?:HTMLAudioElement
+  private nativeUrl?:string
+  private nativeActive=false
   context?:AudioContext
   analyser?:AnalyserNode
   private output?:GainNode
@@ -27,6 +30,8 @@ export class AudioEngine {
   private ambience:GainNode[]=[]
   playing=false
   onEnd=()=>{}
+  onInterrupted=()=>{}
+  get usingNative(){return this.nativeActive}
   private build(){
     if(this.context)return this.context
     const c=this.context=new AudioContext()
@@ -68,11 +73,51 @@ export class AudioEngine {
     if(d.url)URL.revokeObjectURL(d.url)
     d.url=undefined
   }
-  prepareAdPlayback(source:string){
+  private clearNative(){
+    if(!this.native)return
+    this.native.pause()
+    this.native.removeAttribute('src')
+    this.native.load()
+    if(this.nativeUrl)URL.revokeObjectURL(this.nativeUrl)
+    this.nativeUrl=undefined
+    this.nativeActive=false
+  }
+  private async playNative(track:Track,offset:number,settings:Settings){
+    this.pause()
+    const version=this.version
+    this.clearNative()
+    if(!this.native){
+      this.native=new Audio()
+      this.native.hidden=true
+      document.body.append(this.native)
+      this.native.onended=()=>{if(this.nativeActive&&this.playing)this.onEnd()}
+      this.native.onpause=()=>{
+        if(!this.nativeActive||!this.playing||!this.native?.paused||this.native.ended)return
+        this.playing=false
+        this.onInterrupted()
+      }
+    }
+    const player=this.native
+    const session=(navigator as Navigator & {audioSession?:{type:string}}).audioSession
+    if(session)session.type='playback'
+    this.nativeUrl=track.file?URL.createObjectURL(track.file):undefined
+    player.src=this.nativeUrl??track.demo??track.preview??''
+    if(offset>0)player.currentTime=offset
+    this.nativeActive=true
+    this.usingYouTube=false
+    this.update(settings)
+    try{await player.play()}
+    catch(error){if(version!==this.version)return false;this.clearNative();throw error}
+    if(version!==this.version)return false
+    this.playing=true
+    return true
+  }
+  prepareAdPlayback(track:Track){
     if(this.context||typeof AudioContext==='undefined')return
     const context=this.build()
     const deck=this.decks[1]
-    deck.el.src=source
+    deck.url=track.file?URL.createObjectURL(track.file):undefined
+    deck.el.src=deck.url??track.demo??''
     void context.resume().catch(()=>{})
     // Prime the silent deck in the same user gesture that starts the station.
     void deck.el.play().then(()=>{
@@ -82,6 +127,7 @@ export class AudioEngine {
   async play(track:Track,offset:number,settings:Settings,tuning=false){
     if(track.youtube){
       this.pause()
+      this.clearNative()
       const version=this.version
       await this.youtube.ready()
       if(version!==this.version)return false
@@ -90,6 +136,8 @@ export class AudioEngine {
       this.playing=true
       return true
     }
+    if(settings.backgroundAudio)return this.playNative(track,offset,settings)
+    this.clearNative()
     this.youtube.pause();this.usingYouTube=false
     const c=this.build()
     const n=++this.version
@@ -136,16 +184,18 @@ export class AudioEngine {
     this.youtube.pause()
     if(this.pending){this.clear(this.pending);this.pending=undefined}
     this.decks.forEach(d=>d.el.pause())
+    this.native?.pause()
     this.ambience.forEach(g=>g.gain.setTargetAtTime(0,this.context!.currentTime,.04))
   }
   update(s:Settings){
     this.latestSettings=s
     this.youtube.update(s)
+    if(this.native){this.native.volume=s.volume;this.native.muted=s.muted}
     const time=this.context?.currentTime??0
     this.output?.gain.setTargetAtTime(s.muted?0:s.volume,time,.025)
     this.eq.forEach((node,i)=>node.gain.setTargetAtTime([s.low,s.mid,s.high][i],time,.05))
     this.ambience.forEach((node,i)=>node.gain.setTargetAtTime(this.playing?[s.ambient*.15,s.engine*.12,s.rain*.18][i]:0,time,.1))
   }
-  get media(){return this.usingYouTube?this.youtube.media:this.decks[this.current]?.el}
-  destroy(){this.youtube.destroy();this.decks.forEach(d=>this.clear(d));void this.context?.close()}
+  get media(){return this.usingYouTube?this.youtube.media:this.nativeActive?this.native:this.decks[this.current]?.el}
+  destroy(){this.youtube.destroy();this.clearNative();this.native?.remove();this.decks.forEach(d=>this.clear(d));void this.context?.close()}
 }

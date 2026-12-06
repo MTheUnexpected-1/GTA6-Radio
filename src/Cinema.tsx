@@ -7,6 +7,16 @@ function SceneVideo({source,speed,onError}:{source:string;speed:number;onError:(
   useEffect(()=>{
     if(video.current)video.current.playbackRate=speed
   },[speed])
+  useEffect(()=>{
+    const sync=()=>{
+      const element=video.current
+      if(!element)return
+      if(document.hidden)element.pause()
+      else void element.play().catch(()=>{})
+    }
+    document.addEventListener('visibilitychange',sync)
+    return ()=>document.removeEventListener('visibilitychange',sync)
+  },[])
   return <video ref={video} src={source} autoPlay muted playsInline loop preload="metadata"
     aria-hidden="true" className={visible?'visible':''}
     onPlaying={()=>setVisible(true)} onError={()=>{setVisible(false);onError()}}/>

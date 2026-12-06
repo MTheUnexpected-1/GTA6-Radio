@@ -8,7 +8,7 @@ import { download } from './storage'
 
 export function Panel({title,subtitle,children,close,reduced}:{title:string;subtitle:string;children:ReactNode;close:()=>void;reduced:boolean}){
   return <motion.section initial={reduced?false:{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={reduced?undefined:{opacity:0,y:8}} className="panel glass" aria-label={title}>
-    <header><div><small>VICE DRIVE FM</small><h1>{title}</h1><p>{subtitle}</p></div><button className="icon" onClick={close} aria-label="Close panel"><X/></button></header>
+    <header><div><small>LEONIDA AIRWAVES</small><h1>{title}</h1><p>{subtitle}</p></div><button className="icon" onClick={close} aria-label="Close panel"><X/></button></header>
     {children}
   </motion.section>
 }
@@ -64,7 +64,7 @@ export function Playlists({lists,setLists,open,stations,openStation}:{lists:Play
     {lists.map(p=><div className="track-row" key={p.id}><button className="action" onClick={()=>open(p.id)}>{p.name} · {p.tracks.length} tracks</button><button className="icon" aria-label={'Delete '+p.name} onClick={()=>setLists(lists.filter(l=>l.id!==p.id))}><X size={16}/></button></div>)}
     {!lists.length&&<p className="empty">Create a playlist, then add songs from Tracks.</p>}</>
 }
-export function Preferences({s,update,hasImportedVideo,isYouTube}:{s:Settings;update:(changes:Partial<Settings>)=>void;hasImportedVideo:boolean;isYouTube:boolean}){
+export function Preferences({s,update,hasImportedVideo,isYouTube,adClips,importAdClips,removeAdClip}:{s:Settings;update:(changes:Partial<Settings>)=>void;hasImportedVideo:boolean;isYouTube:boolean;adClips:Track[];importAdClips:(files:File[])=>void;removeAdClip:(id:string)=>void}){
   const [importMessage,setImportMessage]=useState('')
   const range=(key:keyof typeof preferenceRanges,label:string)=>{
     const [min,max,step]=preferenceRanges[key]
@@ -78,10 +78,17 @@ export function Preferences({s,update,hasImportedVideo,isYouTube}:{s:Settings;up
     <div className="settings-grid">
       <section><h3>Interface</h3>{select('theme','Theme',[['pink','Vice Pink'],['cyan','Electric Cyan'],['orange','Sunset Orange']])}{select('mode','Display mode',choices(...preferenceOptions.mode))}{range('neon','Neon intensity')}{toggle('reduced','Reduce motion')}{toggle('shortcuts','Keyboard shortcuts')}{toggle('immersiveInfo','Show song info in Immersive')}{s.mode!=='standard'&&<p className="shortcut-copy">Display mode takes effect when you return to the radio.</p>}</section>
       <section><h3>Cinematic</h3>{select('quality','Scene quality',choices(...preferenceOptions.quality))}<p className="shortcut-copy">Low uses smaller stills. High also enables available footage.</p>{toggle('rotate','Auto rotate scenes')}{hasImportedVideo&&select('videoQuality','Preferred video resolution',choices(...preferenceOptions.videoQuality))}{range('brightness','Brightness')}{range('saturation','Saturation')}{range('blur','Blur (px)')}{range('speed','Video playback speed')}{range('rotation','Scene rotation (seconds)')}{toggle('grain','Film grain')}</section>
-      <section><h3>Audio</h3>{range('volume','Master volume')}{toggle('muted','Mute')}{toggle('radioAds','Radio ads')}<p className="shortcut-copy">Play fictional commercials between songs in Live Radio.</p>{isYouTube&&<p className="shortcut-copy">YouTube handles this track’s audio. If its volume slider has no effect on iPhone, use the phone’s volume buttons.</p>}<fieldset className="local-audio-settings" disabled={isYouTube}><legend>Audio files and previews</legend><p className="shortcut-copy">{isYouTube?'These effects become available when you play a local file or an audio preview.':'Crossfade applies in Music Player mode.'}</p>{range('crossfade','Crossfade (seconds)')}{range('low','Bass (dB)')}{range('mid','Mid (dB)')}{range('high','Treble (dB)')}{range('ambient','Ambient sound')}{range('engine','Engine sound')}{range('rain','Rain sound')}{toggle('static','Radio tuning static')}</fieldset></section>
+      <section><h3>Audio</h3>{range('volume','Master volume')}{toggle('muted','Mute')}{toggle('backgroundAudio','Background audio')}
+      <p className="shortcut-copy">For local audio and supported previews. Applies the next time playback starts. YouTube embeds require an active page.</p>
+      {toggle('radioAds','Radio ads')}
+      <p className="shortcut-copy">Play your imported recordings between songs in Live Radio. Add audio you have permission to use.</p>
+      <UploadButton label="Import radio ads" icon={<Upload/>} accept={audioTypes} multiple onFiles={importAdClips}/>
+      {adClips.map(clip=><div className="track-row" key={clip.id}><div className="track-meta"><b>{clip.title}</b></div>
+        <button className="icon" aria-label={`Remove radio ad ${clip.title}`} onClick={()=>removeAdClip(clip.id)}><X size={15}/></button>
+      </div>)}{isYouTube&&<p className="shortcut-copy">YouTube handles this track’s audio. If its volume slider has no effect on iPhone, use the phone’s volume buttons.</p>}<fieldset className="local-audio-settings" disabled={isYouTube||s.backgroundAudio}><legend>Audio files and previews</legend><p className="shortcut-copy">{isYouTube?'These effects become available when you play a local file or an audio preview.':s.backgroundAudio?'Turn off Background audio to use effects.':'Crossfade applies in Music Player mode.'}</p>{range('crossfade','Crossfade (seconds)')}{range('low','Bass (dB)')}{range('mid','Mid (dB)')}{range('high','Treble (dB)')}{range('ambient','Ambient sound')}{range('engine','Engine sound')}{range('rain','Rain sound')}{toggle('static','Radio tuning static')}</fieldset></section>
       <section><h3>Display and shortcuts</h3>{range('saver','Screensaver delay (seconds)')}<p className="shortcut-copy">Space · Play or pause<br/>M · Mute &nbsp; F · Fullscreen<br/>← / → · Seek 5 seconds<br/>Esc · Return to radio</p></section>
     </div>
-    <div className="toolbar"><button className="action" onClick={()=>download('vice-preferences.json',s)}><Download/> Export preferences</button><UploadButton label="Import preferences" accept=".json" icon={<Upload/>} onFiles={async ([file])=>{try{
+    <div className="toolbar"><button className="action" onClick={()=>download('leonida-airwaves-preferences.json',s)}><Download/> Export preferences</button><UploadButton label="Import preferences" accept=".json" icon={<Upload/>} onFiles={async ([file])=>{try{
       const clean=cleanPreferences(JSON.parse(await file.text()))
       if(!Object.keys(clean).length){setImportMessage('No recognized settings found in that file.');return}
       update(clean)

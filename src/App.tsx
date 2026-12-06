@@ -2,7 +2,7 @@ import { cleanPreferences } from './preferences'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { ChevronDown, ChevronLeft, ChevronRight, CloudLightning, CloudSun, Disc3, Expand, Heart, ListMusic, MapPin, Moon, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
-import { defaults,defaultStation,demos,idents,midnightFootage,poster,radioAds,scenes,stations,radioDial,sourceCollections,collectionIncludes,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
+import { defaults,defaultStation,demos,idents,midnightFootage,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
 import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './storage'
 import { AudioEngine,playable } from './audio'
 import { VideoPanel } from './VideoPanel'
@@ -38,6 +38,7 @@ export function App(){
   const settings=useMemo(()=>({...defaults,...saved}),[saved])
   const update=(changes:Partial<Settings>)=>save(old=>({...old,...changes}))
   const [stored,setStored]=usePersist<Track[]>('tracks',[],setNotice)
+  const [adClips,setAdClips]=usePersist<Track[]>('radio-ad-clips',[],setNotice)
   const [assets,setAssets]=useState<Asset[]>([])
   const [favourites,setFavourites]=usePersist<string[]>('favourites',[],setNotice)
   const [history,setHistory]=usePersist<string[]>('history',[],setNotice)
@@ -66,7 +67,7 @@ export function App(){
   const [fullscreen,setFullscreen]=useState(false)
   const [engine]=useState(()=>new AudioEngine())
   const booted=useRef(false)
-  const adBreak=useRef<{next:Track}|undefined>(undefined)
+  const adBreak=useRef<{next:Track;ad:Track}|undefined>(undefined)
   const songsUntilAd=useRef(1)
   const nextAd=useRef(0)
   const offset=useRef(0)
@@ -88,7 +89,7 @@ export function App(){
   })),[catalogueTracks])
   const allTracks=useMemo(()=>[...catalogueTracks,...trackList],[catalogueTracks,trackList])
   const activeStation=radioDial.find(s=>s.id===station)??radioDial[0]
-  const track=allTracks.find(t=>t.id===trackId)??radioAds.find(t=>t.id===trackId)??idents.find(t=>t.id===trackId)??demos[0]
+  const track=allTracks.find(t=>t.id===trackId)??adClips.find(t=>t.id===trackId)??(adBreak.current?.ad.id===trackId?adBreak.current.ad:undefined)??idents.find(t=>t.id===trackId)??demos[0]
   const isAd=track.id.startsWith('ad-')
   const currentScene=scenes[scene]
   const reduced=preferenceReduced||settings.reduced
@@ -226,7 +227,7 @@ export function App(){
     const picked=resumed??list[shuffle?Math.floor(Math.random()*list.length):0]
     if(picked){
       void begin(picked,resumed?position?.offset??0:0,true)
-      if(picked.youtube&&settings.radioAds)engine.prepareAdPlayback(radioAds[0].demo!)
+      if(picked.youtube&&settings.radioAds&&adClips[0]&&!settings.backgroundAudio)engine.prepareAdPlayback(adClips[0])
     }
     else {
       ++transition.current;engine.pause();setPlaying(false);setTrackId('');setPosition(0);setDuration(0)
@@ -278,7 +279,7 @@ export function App(){
       const next=current??list[shuffle?Math.floor(Math.random()*list.length):0]
       if(next){
         update({live:true});void begin(next,current&&booted.current?offset.current:0)
-        if(next.youtube&&settings.radioAds)engine.prepareAdPlayback(radioAds[0].demo!)
+        if(next.youtube&&settings.radioAds&&adClips[0]&&!settings.backgroundAudio)engine.prepareAdPlayback(adClips[0])
         return
       }
       if(settings.live){if(registry.length)tune(station);return}
@@ -295,22 +296,23 @@ export function App(){
     const alternatives=list.filter(t=>t.id!==track.id)
     const next=shuffle&&alternatives.length?alternatives[Math.floor(Math.random()*alternatives.length)]:list[(index+direction+list.length)%list.length]
     if(!next)return
-    if(automatic&&settings.live&&settings.radioAds&&!track.id.startsWith('ident-')&&--songsUntilAd.current<=0){
+    if(automatic&&settings.live&&settings.radioAds&&adClips.length&&!track.id.startsWith('ident-')&&--songsUntilAd.current<=0){
       songsUntilAd.current=3
-      const current={next}
+      const ad=adClips[nextAd.current++%adClips.length]
+      const current={next,ad}
       adBreak.current=current
-      const ad=radioAds[nextAd.current++%radioAds.length]
       void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
       return
     }
     void begin(next)
   }
   engine.onEnd=()=>skip(1,true)
+  engine.onInterrupted=()=>{offset.current=engine.media?.currentTime??0;setPlaying(false)}
   useEffect(()=>{
     if(playing&&adBreak.current&&(!settings.radioAds||!settings.live))finishAd()
   },[settings.radioAds,settings.live])
   useEffect(()=>{
-    if(track.youtube||!playing||!settings.crossfade||settings.live||!duration||position<duration-settings.crossfade||position<1)return
+    if(track.youtube||!playing||engine.usingNative||!settings.crossfade||settings.live||!duration||position<duration-settings.crossfade||position<1)return
     const signature=playback.current
     if(prepared.current===signature)return
     prepared.current=signature;skip(1,true)
@@ -321,6 +323,35 @@ export function App(){
     if(listening.current)listening.current.last=next
     offset.current=next;setPosition(next)
   }
+  const mediaControls=useRef({toggle,skip,seek})
+  mediaControls.current={toggle,skip,seek}
+  const nativeSession=Boolean(trackId&&!track.youtube&&engine.usingNative)
+  useEffect(()=>{
+    if(!nativeSession||!navigator.mediaSession)return
+    const session=navigator.mediaSession
+    if(typeof MediaMetadata!=='undefined')session.metadata=new MediaMetadata({
+      title:track.title,artist:track.artist??'',album:track.album??activeStation.name,
+    })
+    const handlers:Partial<Record<MediaSessionAction,MediaSessionActionHandler>>={
+      play:()=>{if(!engine.playing)mediaControls.current.toggle()},
+      pause:()=>{if(engine.playing)mediaControls.current.toggle()},
+      previoustrack:()=>mediaControls.current.skip(-1),
+      nexttrack:()=>mediaControls.current.skip(1),
+      seekto:details=>{if(details.seekTime!==undefined)mediaControls.current.seek(details.seekTime)},
+    }
+    const supported:MediaSessionAction[]=[]
+    for(const action of Object.keys(handlers) as MediaSessionAction[]){
+      try{session.setActionHandler(action,handlers[action]!);supported.push(action)}catch{/* Browser omits this action. */}
+    }
+    return ()=>{
+      supported.forEach(action=>session.setActionHandler(action,null))
+      session.metadata=null
+      session.playbackState='none'
+    }
+  },[nativeSession,track.title,track.artist,track.album,activeStation.name,engine])
+  useEffect(()=>{
+    if(nativeSession&&navigator.mediaSession)navigator.mediaSession.playbackState=playing?'playing':'paused'
+  },[nativeSession,playing,trackId])
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       if(e.key==='Escape'){if(page==='Radio'&&(settings.mode==='immersive'||settings.mode==='cruise'))update({mode:'standard'});setPage('Radio');return}
@@ -341,6 +372,13 @@ export function App(){
       const items=await Promise.all(files.map(localTrack))
       setStored(old=>mergeTracks(old,items));setNotice(`Imported ${items.length} local audio ${items.length===1?'file':'files'}.`)
     }catch{setNotice('An audio file could not be imported.')}
+  }
+  const importAdClips=async(files:File[])=>{
+    try{
+      const tracks=await Promise.all(files.map(localTrack))
+      setAdClips(previous=>mergeTracks(previous,tracks.map(track=>({...track,id:'ad-'+track.id}))))
+      setNotice('Radio ad recordings saved on this device.')
+    }catch{setNotice('A radio ad recording could not be imported.')}
   }
   const importCatalogue=async(files:File[])=>{
     try{const items=await catalogue(files[0]);setStored(old=>mergeTracks(old,items));setNotice(`Imported ${items.length} catalogue entries.`)}
@@ -364,7 +402,7 @@ export function App(){
     <Cinema scene={currentScene.id} video={getVideo(currentScene.id)} settings={renderSettings} onError={setNotice}/>
     <div className="vignette"/>
     <header className="topbar">
-      <button className="brand" aria-label="Vice Drive FM home" onClick={()=>navTo('Radio')}><span>VICE<span className="brand-stripe">/</span>DRIVE</span><em>FM RADIO</em></button>
+      <button className="brand" aria-label="Leonida Airwaves home" onClick={()=>navTo('Radio')}><span>LEONIDA</span><em>AIRWAVES</em></button>
       <div className="top-controls">
         <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} aria-current={page===name?'page':undefined} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}</nav>
         <label className="search"><Search size={15}/><input ref={search} aria-label="Search songs, artists or stations" placeholder="Search songs, artists or stations…" value={query} onChange={e=>{setQuery(e.target.value);setPage('Tracks');setPlaylist(undefined)}} onKeyDown={e=>{if(e.key==='Enter')setPage('Tracks')}}/><kbd>/</kbd></label>
@@ -399,7 +437,8 @@ export function App(){
       {page==='Tracks'&&trackSource==='local'&&<Library tracks={trackList} query={query} play={selectTrack} assign={(id,value)=>{const t=trackList.find(t=>t.id===id);if(t)setStored(old=>[...old.filter(r=>r.id!==id),{...t,station:value}])}} importAudio={importAudio} importCatalogue={importCatalogue} favourites={favourites} toggle={heart} history={history} playlists={playlists} setPlaylists={setPlaylists} selectedPlaylist={playlist} setSelectedPlaylist={setPlaylist}/>}
       {page==='Stations'&&<><div className="toolbar"><button className={'action '+(settings.live?'selected':'')} aria-pressed={settings.live} onClick={()=>{update({live:true});if(playing&&!settings.live)tune(station)}}><Radio/> Live radio</button><button className={'action '+(!settings.live?'selected':'')} aria-pressed={!settings.live} onClick={()=>update({live:false})}><Music2/> Music player</button></div><StationPanel active={station} choose={tune} count={id=>stationTracks(id).length} logo={id=>getImage('logo',id)}/></>}
       {page==='Playlists'&&<Playlists stations={cataloguePlaylists} openStation={id=>{setCatalogueStation(id);setQuery('');setTrackSource('streaming');setPage('Tracks')}} lists={playlists} setLists={setPlaylists} open={id=>{setPlaylist(id);setTrackSource('local');setPage('Tracks')}}/>}
-      {page==='Settings'&&<Preferences s={settings} update={update} isYouTube={Boolean(trackId&&track.youtube)} hasImportedVideo={assets.some(asset=>asset.kind==='video')}/>}
+      {page==='Settings'&&<Preferences s={settings} update={update} isYouTube={Boolean(trackId&&track.youtube)} adClips={adClips} importAdClips={importAdClips}
+        removeAdClip={id=>setAdClips(previous=>previous.filter(clip=>clip.id!==id))} hasImportedVideo={assets.some(asset=>asset.kind==='video')}/>}
     </Panel></AnimatePresence>}</main>
     {mode==='immersive'&&settings.immersiveInfo&&<div className="immersive-song glass"><strong>{track.title}</strong><small>{track.artist}</small></div>}
     <button className="restore action" onClick={()=>update({mode:'standard'})}>Show controls</button>
