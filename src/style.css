@@ -438,3 +438,18 @@ nav button[aria-current="page"],
 .topbar .brand{min-width:0;width:auto;flex:0 0 auto;padding:4px 0;margin:0;align-items:center;justify-content:center}
 .topbar .brand-logo{width:clamp(58px,5vw,84px);transform:none;clip-path:inset(10% round 10px)}
 @media(max-width:760px){.topbar{gap:5px}.topbar .brand{padding:0;margin:3px 0}.topbar .brand-logo{width:48px}}
+
+/* Unified floating cinematic navigation */
+.topbar{top:12px;left:16px;right:16px;height:78px;padding:0 14px;gap:18px;display:flex;align-items:center;border-radius:22px;background:linear-gradient(115deg,rgba(24,12,29,.91),rgba(15,10,24,.78));border:1px solid rgba(255,205,239,.16);box-shadow:0 8px 30px #09051055;backdrop-filter:blur(24px)}
+.topbar .brand{height:72px;flex:0 0 94px;width:94px;margin:0;padding:0;display:flex;align-items:center;justify-content:center}
+.topbar .brand>span{width:72px!important;height:72px;flex:none}
+.topbar .brand-logo{transform:scale(1.18)!important}
+.topbar .top-controls{height:100%;padding:0;gap:12px;background:none;border:0;border-radius:0;backdrop-filter:none;margin:0;box-shadow:none}
+.topbar nav{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.topbar nav button{min-height:40px;padding:0 15px;border-radius:12px;white-space:nowrap}
+.topbar nav button.active{background:linear-gradient(135deg,#ff54b72b,#b54dff20);box-shadow:inset 0 0 0 1px #ff70c8a0}
+.topbar .search{margin-left:auto;max-width:340px;min-width:100px;border-radius:12px}
+.topbar .top-tool{width:38px;height:38px;flex:none;border-radius:12px}
+@media(max-width:1050px){.topbar{gap:8px;padding:0 9px}.topbar nav button{padding:0 9px}.topbar .brand{flex-basis:78px;width:78px}}
+@media(max-width:760px){.topbar{top:6px;left:7px;right:7px;height:auto;min-height:88px;padding:5px 8px;gap:6px;border-radius:16px;display:flex;align-items:center}.topbar .brand{width:58px;flex-basis:58px;height:58px}.topbar .brand>span{width:56px!important;height:56px}.topbar .top-controls{flex-wrap:wrap;gap:4px;min-width:0}.topbar .search{max-width:none;flex:1}.topbar .top-tool{width:30px;height:30px}.topbar nav{width:100%;overflow-x:auto;justify-content:space-between;gap:2px}.topbar nav button{padding:0 5px;min-height:29px;font-size:11px}}
+.mode-cruise .topbar,.mode-immersive .topbar,.sleeping .topbar{display:none}
