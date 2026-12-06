@@ -30,7 +30,7 @@ button{transition:background-color .2s,color .2s,box-shadow .2s,border-color .2s
 .icon:hover{color:var(--accent);background:#ffb8ed12}
 .icon.accent,.accent{color:var(--accent)}
 .topbar{position:absolute;top:0;left:0;right:0;height:66px;display:flex;align-items:flex-start;gap:26px;padding:0 28px;z-index:5}
-.brand{min-width:183px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;padding:15px 8px 0;color:white;text-shadow:0 4px 18px #08060d,0 0 20px #08060d;border:none;background:none;line-height:.83;white-space:nowrap}
+.brand{min-width:183px;text-align:left;display:flex;align-items:center;gap:9px;padding:12px 8px 0;color:white;text-shadow:0 4px 18px #08060d,0 0 20px #08060d;border:none;background:none;line-height:.83;white-space:nowrap}
 .brand>span{font:800 clamp(36px,4vw,68px)/.88 "Barlow Condensed",sans-serif;letter-spacing:-.045em}
 .brand em{font:700 italic clamp(21px,2.25vw,34px)/1 "Barlow Condensed",sans-serif;color:var(--accent);letter-spacing:.13em;text-shadow:0 0 24px var(--bright),0 2px 9px #190317;transform:rotate(-5deg) translate(4px,5px)}
 .top-controls{display:flex;align-items:center;gap:10px;height:55px;flex:1;min-width:0;padding:0 11px 0 9px;border-radius:0 0 17px 17px;background:linear-gradient(110deg,#160a18d9,#110a15ce);border:1px solid #ffe5fb14;border-top:0;backdrop-filter:blur(18px)}
@@ -358,3 +358,11 @@ nav button[aria-current="page"],
 .local-audio-settings legend{padding-right:8px;font-size:13px;font-weight:600}
 .local-audio-settings:disabled .setting{opacity:.55}
 .local-audio-settings :disabled{cursor:default}
+
+.brand-logo{width:clamp(36px,4vw,58px);height:auto;aspect-ratio:1;flex:none}
+.brand-name{display:flex;flex-direction:column;align-items:flex-start}
+@media(max-width:760px){
+  .topbar .brand{align-items:center}
+  .brand-logo{width:32px}
+  .brand-name{flex-direction:row;align-items:baseline;gap:7px}
+}
