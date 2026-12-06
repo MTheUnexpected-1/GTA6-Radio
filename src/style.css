@@ -506,3 +506,8 @@ nav button[aria-current="page"],
  .environment .location b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
  .has-playback-tip .environment{top:150px}
 }
+
+.gallery-popover{position:absolute;top:94px;right:16px;left:auto;width:min(780px,calc(100vw - 32px));z-index:9;padding:12px;border-radius:16px;background:#170e20f5;box-shadow:0 12px 40px #0008}
+.gallery-popover .scene-strip{min-width:0}
+@media(min-width:761px){.topbar .top-controls{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(160px,24%) 38px 38px!important;gap:12px}.topbar .top-controls nav{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));width:100%!important;max-width:none!important;min-width:0}.topbar .top-controls nav button{width:100%!important;justify-content:center!important}.topbar .search{width:100%;max-width:none}}
+@media(max-width:760px){.gallery-popover{top:124px;left:8px;right:8px;width:auto}.topbar .gallery-toggle{flex:none}}
