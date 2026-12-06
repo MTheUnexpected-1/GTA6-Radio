@@ -393,3 +393,24 @@ nav button[aria-current="page"],
 @media(max-height:540px){
   .has-playback-tip .station-list{max-height:min(126px,25vh)}
 }
+
+/* Reserve room for the optional commercial controls. */
+@media(min-width:761px){
+ .player,.mode-compact .player{grid-template-columns:54px minmax(0,1fr) 30px minmax(150px,220px) minmax(65px,124px) max-content}
+ .player .volume{width:100%;min-width:0;justify-self:stretch}
+ .player .volume .icon{flex:none}
+ .player .volume input{width:0;flex:1;min-width:0}
+ .player-tools{min-width:0;justify-self:end;white-space:nowrap}
+ .player-tools button{flex:none}
+}
+@media(min-width:761px) and (max-width:1050px){
+ .player,.mode-compact .player{grid-template-columns:46px minmax(0,1fr) 28px 150px minmax(48px,88px) max-content}
+}
+@media(max-width:760px){
+ .player-tools{grid-column:1/3;min-width:0;gap:4px}
+ .player-tools .video-toggle{padding:6px 8px}
+ .player .volume{width:min(115px,100%);min-width:0}
+ .player .volume input{width:0;flex:1;min-width:0}
+}
+.site-policies .creator-credit{margin-right:auto;color:#ff9cc9;font-weight:600}
+@media(max-width:760px){.site-policies .creator-credit{margin-right:0;flex-basis:100%;justify-content:center}}
