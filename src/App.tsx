@@ -1,8 +1,8 @@
 import { cleanPreferences } from './preferences'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import { ChevronDown, ChevronLeft, ChevronRight, CloudLightning, CloudSun, Disc3, Expand, Heart, ListMusic, MapPin, Moon, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
-import { defaults,defaultStation,demos,idents,midnightFootage,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,compilationAds,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
+import { ChevronDown, ChevronLeft, ChevronRight, Disc3, Expand, Heart, ListMusic, MapPin, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { defaults,defaultStation,demos,idents,galleryAlbums,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,compilationAds,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
 import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './storage'
 import { AudioEngine,playable } from './audio'
 import { VideoPanel } from './VideoPanel'
@@ -54,6 +54,8 @@ export function App(){
   const [playlists,setPlaylists]=usePersist<Playlist[]>('playlists',[],setNotice)
   const [station,setStation]=useState(()=>stations[Math.floor(Math.random()*stations.length)]?.id??defaultStation)
   const [scene,setScene]=useState(0)
+  const [galleryAlbum,setGalleryAlbum]=useState('all')
+  const albumScenes=useMemo(()=>scenes.map((s,i)=>({ ...s,index:i })).filter(s=>galleryAlbum==='all'||s.album===galleryAlbum),[galleryAlbum])
   const [page,setPage]=useState('Radio')
   const [trackSource,setTrackSource]=useState<'local'|'streaming'|'most-played'>('streaming')
   const [registry,setRegistry]=useState<StreamTrack[]>([])
@@ -127,7 +129,7 @@ export function App(){
   const available=(id:string)=>stationTracks(id).filter(playable)
   const getVideo=(id:string)=>{
     const asset=assets.find(a=>a.kind==='video'&&a.target===id&&a.quality===settings.videoQuality)??assets.find(a=>a.kind==='video'&&a.target===id)
-    return (asset&&urls[asset.id])||(id==='midnight'&&settings.quality==='high'?midnightFootage:undefined)
+    return asset?urls[asset.id]:undefined
   }
   const getImage=(kind:Asset['kind'],id:string)=>{
     const asset=assets.find(a=>a.kind===kind&&a.target===id)
@@ -150,9 +152,9 @@ export function App(){
   },[assets])
   useEffect(()=>{
     if(!settings.rotate||reduced)return
-    const timer=setTimeout(()=>setScene((scene+1)%scenes.length),settings.rotation*1000)
+    const timer=setTimeout(()=>setScene(albumScenes[(albumScenes.findIndex(s=>s.index===scene)+1)%albumScenes.length].index),settings.rotation*1000)
     return ()=>clearTimeout(timer)
-  },[scene,settings.rotate,settings.rotation,reduced])
+  },[scene,settings.rotate,settings.rotation,reduced,albumScenes])
   useEffect(()=>{
     if(settings.mode!=='screensaver'||page!=='Radio'){setHidden(false);return}
     let timer:number
@@ -487,7 +489,6 @@ export function App(){
     ...(settings.live?[...stationArtwork,...trackArtwork]:[...trackArtwork,...stationArtwork]),
     '/media/cover.webp',
   ].filter((source):source is string=>Boolean(source))
-  const Weather=currentScene.id==='storm'?CloudLightning:scene>4?Moon:CloudSun
   const mode=page==='Radio'?settings.mode:'standard'
   const progressDuration=trackId?(duration||track.duration||0):0
   const showOverlay=page!=='Radio'
@@ -525,8 +526,7 @@ export function App(){
     </aside>
     <aside className="environment glass" aria-label="Simulated environment">
       <div className="location"><MapPin size={16}/><div><b>{currentScene.name}</b><small>{currentScene.area}</small></div></div>
-      <div className="world-time"><span>{scene>4?'NIGHT':scene===1?'BLUE HOUR':'GOLDEN HOUR'}</span><b>{currentScene.time}</b></div>
-      <div className="weather"><Weather size={26}/><div><b>{currentScene.temp}°F</b><small>{currentScene.weather}</small></div></div>
+      <div className="world-time"><span>VICED GALLERY</span><b>{currentScene.area}</b></div>
     </aside>
     <main className={page==='Settings'?'overlay settings-overlay':'overlay'}>{showOverlay&&<AnimatePresence mode="wait"><Panel key={page} title={page==='Tracks'?'Track Library':page} subtitle={{Tracks:'Stream catalogue tracks or play your local collection.',Stations:'Tune the dial or switch between live radio and manual playback.',Playlists:'Build a queue for your next drive.',Settings:'Dial in your sound and cinematic experience.'}[page]??''} close={()=>navTo('Radio')} reduced={reduced}>
       {page==='Tracks'&&<div className="toolbar filters" aria-label="Track source">
@@ -566,7 +566,8 @@ export function App(){
         <div className="progress"><small>{timeText(position)}</small><input aria-label="Track progress" type="range" min="0" max={progressDuration||1} step=".1" value={Math.min(position,progressDuration)} style={{'--fill':(progressDuration?position/progressDuration*100:0)+'%'} as CSSProperties} onChange={e=>seek(Number(e.target.value))}/><small>{timeText(progressDuration)}</small></div>
       </section>
       <section className="scenes" aria-label="Cinematic scene selector">
-        <div className="scene-strip" ref={sceneStrip}>{scenes.map((s,i)=><button className={'scene '+(i===scene?'active':'')} style={{backgroundImage:`url(${poster(s.id,360)})`}} key={s.id} aria-pressed={i===scene} onClick={()=>setScene(i)}><span>{s.name}</span></button>)}</div>
+        <select aria-label="Gallery album" value={galleryAlbum} onChange={e=>{const id=e.target.value;setGalleryAlbum(id);setScene(scenes.findIndex(s=>id==='all'||s.album===id))}} style={{maxWidth:150,background:'#211329',color:'white',borderRadius:8}}><option value="all">All albums</option>{galleryAlbums.map(a=><option key={a.id} value={a.id}>{a.name} ({a.images.length})</option>)}</select>
+        <div className="scene-strip" ref={sceneStrip}>{albumScenes.slice(Math.max(0,albumScenes.findIndex(s=>s.index===scene)-3),Math.max(0,albumScenes.findIndex(s=>s.index===scene)-3)+24).map(s=><button className={'scene '+(s.index===scene?'active':'')} key={s.id} aria-pressed={s.index===scene} onClick={()=>setScene(s.index)}><img loading="lazy" src={poster(s.id,360)} alt="" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',zIndex:0}}/><span style={{position:'relative',zIndex:1}}>{s.name}</span></button>)}</div>
         <button className="icon scene-next" title="Browse scenes" aria-label="Scroll cinematic scenes" onClick={()=>{const strip=sceneStrip.current;if(strip){const end=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-2;strip.scrollTo({left:end?0:strip.scrollLeft+strip.clientWidth,behavior:reduced?'instant':'smooth'})}}}><ChevronRight size={16}/></button>
         <button className="auto glass" aria-label="Auto Rotate" aria-pressed={settings.rotate} onClick={()=>update({rotate:!settings.rotate})}><RotateCw size={17}/><span>Auto<br/>Rotate</span><i className={settings.rotate?'on':''}/></button>
       </section>
