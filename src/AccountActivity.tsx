@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Laptop, Smartphone } from 'lucide-react'
+import { Laptop, LogIn, LogOut, Shield, Smartphone } from 'lucide-react'
 import { productionOrigin, supabase } from './auth'
 
 type Device = {
@@ -26,7 +26,26 @@ function deviceName(agent: string | null) {
   return [browser, system].filter(Boolean).join(' · ') || 'Unknown device'
 }
 
-const formatTime = (value: string) => new Date(value).toLocaleString()
+function timestamp(value: string | null | undefined) {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : undefined
+}
+
+function ActivityTime({ value }: { value: string }) {
+  const date = timestamp(value)
+  return date
+    ? <time dateTime={date}>{new Date(date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+    : <span className="account-muted">Time unavailable</span>
+}
+
+function parseActivity(value: unknown): Activity | null {
+  if (!value || typeof value !== 'object') return null
+  const record = value as Partial<Activity>
+  if (!Array.isArray(record.devices) || !Array.isArray(record.activity)) return null
+  return {
+    devices: record.devices.filter(device => device && typeof device.current_device === 'boolean'),
+    activity: record.activity.filter(event => event && typeof event.key === 'string' && typeof event.event === 'string'),
+  }
+}
 
 export function AccountActivity({ onSignOutAll }: { onSignOutAll: () => void }) {
   const [data, setData] = useState<Activity | null>()
@@ -36,7 +55,7 @@ export function AccountActivity({ onSignOutAll }: { onSignOutAll: () => void }) 
   useEffect(() => {
     const controller = new AbortController()
     void supabase.rpc('radio_account_activity').abortSignal(controller.signal).then(({ data, error }) => {
-      if (!controller.signal.aborted) setData(error ? null : data as Activity)
+      if (!controller.signal.aborted) setData(error ? null : parseActivity(data))
     })
     if (location.origin === productionOrigin) {
       void fetch('/cdn-cgi/trace', { signal: controller.signal, cache: 'no-store' })
@@ -52,10 +71,12 @@ export function AccountActivity({ onSignOutAll }: { onSignOutAll: () => void }) 
     return () => controller.abort()
   }, [])
 
-  return <>
-    <section className="account-card">
-      <h3>Signed-in devices</h3>
-      <p>Browser and device names are based on sign-in details. IP addresses show the network used for the session.{network && ' Your current network location is approximate.'}</p>
+  return <div className="account-activity-layout">
+    <section className="account-card account-devices">
+      <header className="account-card-heading">
+        <span aria-hidden="true"><Laptop size={20}/></span>
+        <div><h3>Signed-in devices</h3><p>Sessions currently signed in to your account.</p></div>
+      </header>
       {data === undefined && <p role="status">Loading devices…</p>}
       {data === null && <p role="alert">Couldn’t load devices. Reopen Activity to try again.</p>}
       {data && !data.devices.length && <p>No signed-in devices found.</p>}
@@ -63,15 +84,17 @@ export function AccountActivity({ onSignOutAll }: { onSignOutAll: () => void }) 
         {data.devices.map((device, index) => {
           const Icon = /iPhone|iPad|Android|Mobile/i.test(device.user_agent || '') ? Smartphone : Laptop
           return <li key={index}>
-            <Icon size={20} aria-hidden="true"/>
-            <div>
+            <div className="account-device-title">
+              <Icon size={19} aria-hidden="true"/>
               <strong>{deviceName(device.user_agent)}</strong>
               {device.current_device && <span className="account-linked">This device</span>}
-              <p>{device.ip_address ? `Session IP ${device.ip_address}` : 'Session IP unavailable'}</p>
-              {device.current_device && network && <p>Current network country: {network}</p>}
-              <p>Signed in <time dateTime={device.signed_in_at}>{formatTime(device.signed_in_at)}</time></p>
-              <p>Last session activity <time dateTime={device.last_active_at}>{formatTime(device.last_active_at)}</time></p>
             </div>
+            <dl className="account-device-details">
+              <div><dt>Session IP</dt><dd>{device.ip_address || 'Unavailable'}</dd></div>
+              {device.current_device && network && <div><dt>Current network country</dt><dd>{network} <small>(approx.)</small></dd></div>}
+              <div><dt>Signed in</dt><dd><ActivityTime value={device.signed_in_at}/></dd></div>
+              <div><dt>Last active</dt><dd><ActivityTime value={device.last_active_at}/></dd></div>
+            </dl>
           </li>
         })}
       </ul>}
@@ -83,18 +106,24 @@ export function AccountActivity({ onSignOutAll }: { onSignOutAll: () => void }) 
         </div>
       </> : <button onClick={() => setConfirm(true)}>Sign out of all devices</button>}
     </section>
-    <section className="account-card">
-      <h3>Recent account activity</h3>
-      <p>Sign-ins, sign-outs, and security changes from the last 30 days.</p>
+    <section className="account-card account-timeline">
+      <header className="account-card-heading">
+        <span aria-hidden="true"><Shield size={20}/></span>
+        <div><h3>Recent account activity</h3><p>Sign-ins, sign-outs, and security changes from the last 30 days.</p></div>
+      </header>
       {data === undefined && <p role="status">Loading activity…</p>}
       {data === null && <p role="alert">Couldn’t load account activity.</p>}
       {data && !data.activity.length && <p>No recent activity to show.</p>}
       {data && <ul className="account-activity">
-        {data.activity.map(event => <li key={event.key}>
-          <div><strong>{event.event}</strong>{event.ip_address && <p>IP {event.ip_address}</p>}</div>
-          <time dateTime={event.created_at}>{formatTime(event.created_at)}</time>
-        </li>)}
+        {data.activity.map(event => {
+          const Icon = event.event === 'Sign-in recorded' ? LogIn : event.event === 'Sign-out recorded' ? LogOut : Shield
+          return <li key={event.key}>
+            <span className="account-event-icon"><Icon size={16} aria-hidden="true"/></span>
+            <div><strong>{event.event}</strong>{event.ip_address && <p>IP {event.ip_address}</p>}</div>
+            <ActivityTime value={event.created_at}/>
+          </li>
+        })}
       </ul>}
     </section>
-  </>
+  </div>
 }

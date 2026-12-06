@@ -218,9 +218,10 @@ export function AccountControl({ onSync }: {
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) setOpen(false)
       } }}>
         <header className="account-heading">
+          {accountPage && <span className="account-avatar" aria-hidden="true"><UserRound size={24}/></span>}
           <div>
             <h2 id="account-title">{accountPage ? 'Your account' : session ? 'Verify your account' : 'Welcome to GTA VI Radio'}</h2>
-            {accountPage && <p>{session.user.email}</p>}
+            {accountPage && session.user.email && <p>{session.user.email}</p>}
           </div>
           <button className="account-close" aria-label={accountPage ? 'Back to radio' : 'Close account'} onClick={() => setOpen(false)} autoFocus>
             {accountPage ? <><ArrowLeft size={16}/> Back to radio</> : <X size={20}/>}
@@ -229,10 +230,10 @@ export function AccountControl({ onSync }: {
         {accountPage && <nav className="account-navigation" aria-label="Account sections">
           {sections.map(({ id, label, icon: Icon }) => <button key={id} aria-current={section === id ? 'page' : undefined} onClick={() => openSection(id)}><Icon size={18}/>{label}</button>)}
         </nav>}
-        {busy && <p className="account-feedback" role="status">Working…</p>}
-        {message && <p className="account-feedback" role="status">{message}</p>}
-        {error && <p className="account-feedback" role="alert">{error}</p>}
         <fieldset className={accountPage ? 'account-content' : undefined} disabled={busy || !checked}>
+          {busy && <p className="account-feedback" role="status">Working…</p>}
+          {message && <p className="account-feedback" role="status">{message}</p>}
+          {error && <p className="account-feedback" role="alert">{error}</p>}
           {session && !checked && <p role="status">Checking session…</p>}
           {session && checked && !verified && !assuranceFailed && <>
             <p>Enter a code from your authenticator to finish signing in.</p>
@@ -243,7 +244,7 @@ export function AccountControl({ onSync }: {
             <button disabled={!selectedFactor || !/^\d{6}$/.test(code)} onClick={() => selectedFactor && void verify(selectedFactor)}>Verify code</button>
           </>}
           {session && checked && verified && <>
-            {accountPage && section === 'profile' && <section className="account-card">
+            {accountPage && section === 'profile' && <section className="account-card account-profile">
               <h3>Profile</h3>
               <form onSubmit={event => {
                 event.preventDefault()
