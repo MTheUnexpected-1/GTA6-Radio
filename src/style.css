@@ -643,3 +643,10 @@ nav button[aria-current="page"],
 .phone-focus .topbar .top-tool:last-child{color:#ff78bf}
 @media(max-width:760px){.phone-focus .topbar{top:max(8px,env(safe-area-inset-top))}.phone-focus .vice-dashboard{top:115px;bottom:145px}.phone-focus .toast{top:110px}.phone-focus .dock{bottom:max(8px,env(safe-area-inset-bottom))}}
 @media(display-mode:standalone){.topbar{top:max(12px,env(safe-area-inset-top))}.dock{bottom:max(8px,env(safe-area-inset-bottom))}}
+
+/* Prevent sticky hover highlights on touch playback controls. */
+@media(hover:none) and (pointer:coarse){
+ .player .transport .icon:not(.play):hover,.player .transport .icon:not(.play):focus:not(:focus-visible),.player .favourite:hover{background:transparent;box-shadow:none}
+ .player .transport .icon:not(.play):active,.player .favourite:active{background:#ffffff12}
+ .player button{-webkit-tap-highlight-color:transparent}
+}
