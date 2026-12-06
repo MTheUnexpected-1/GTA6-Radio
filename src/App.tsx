@@ -498,7 +498,7 @@ export function App(){
     <div className="vignette"/>
     <header className="topbar">
       <button className="brand" aria-label="GTA VI Radio home" onClick={()=>navTo('Radio')}>
-        <img className="brand-logo" src="/radio-logo.png" alt=""/>
+        <img className="brand-logo" src="/GTA%20VI%20Radio%20Logo.jpeg" alt=""/>
         <span className="brand-name"><strong>GTA VI</strong><em>RADIO</em></span>
       </button>
       <div className="top-controls">
