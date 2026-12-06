@@ -70,7 +70,7 @@ export const scenes = [
   {id:'express',name:'Neon Fuel Stop',area:'VICE CITY, LEONIDA',time:'10:27 PM',weather:'Light rain',temp:77},
   {id:'midnight',name:'Midnight Cruise',area:'SOUTHERN COAST',time:'12:08 AM',weather:'Clear skies',temp:76},
 ]
-export type Track = {id:string; title:string; artist?:string; album?:string; station?:string; genre?:string; duration?:number; year?:number; artwork?:string; links?:string[]; file?:Blob; demo?:string; preview?:string; youtube?:string; youtubeUrl?:string; sourceCategory?:string; categories?:string[]; primaryStationId?:string; stationIds?:string[]; playlistIds?:string[]}
+export type Track = {id:string; title:string; artist?:string; album?:string; station?:string; genre?:string; duration?:number; year?:number; artwork?:string; links?:string[]; file?:Blob; demo?:string; preview?:string; youtube?:string; youtubeUrl?:string; youtubeClip?:{start:number;end:number}; sourceCategory?:string; categories?:string[]; primaryStationId?:string; stationIds?:string[]; playlistIds?:string[]}
 export type Asset = {id:string; kind:'video'|'art'|'logo'; target:string; file:Blob; name:string; quality?:string}
 export type Playlist = {id:string; name:string; tracks:string[]}
 export const demos:Track[] = [
@@ -79,6 +79,43 @@ export const demos:Track[] = [
   ...demoStations.slice(1).map((s,i)=>({id:'demo-'+s.id,title:['Bay Frequency','Overpass','Coastal Pulse','Station Ident','Redline','Night Air'][i],artist:'GTA VI Radio Originals',station:s.id,genre:s.genre,duration:48,demo:'/media/'+s.id+'.mp3'}))
 ]
 export const idents:Track[]=demoStations.map(s=>({id:'ident-'+s.id,title:s.name+' Station ID',artist:'GTA VI Radio Originals',station:s.id,duration:6,demo:'/media/ident-'+s.id+'.mp3'}))
+// Chapter boundaries from the supplied YouTube compilation. The last marker
+// closes the preceding chapter until the next boundary is verified.
+const adVideo='hGZ3ocHlRk4'
+const adChapters=[
+  [0,'Ajax Gym'],
+  [37,'Albany Cavalcade 3'],
+  [63,'Alejas Café'],
+  [102,'Almas Opuestas'],
+  [155,'Álvaro Gómez, Attorney'],
+  [210,'Ambrosia Raceway'],
+  [245,'Angstapan'],
+  [302,'Vote No on Fracking'],
+  [335,'Azteca Gold'],
+  [407,'Bag for Your Buck'],
+  [434,'Baracoa Cuban Rum'],
+  [490,'Berserker Energy Drink'],
+  [544,'Bet Junkie'],
+  [610,'Bill Beck Plastic Surgery'],
+  [651,'Block Books'],
+  [692,'Bohemia'],
+  [723,'Bon Bon Tanning Oil'],
+  [757,'Boone’s Speedway'],
+  [795,'Bravado Bison'],
+  [865,'Brian & Bradley'],
+  [901,'Brownie Points'],
+  [952,'Bubble Bum Bubble Gum'],
+  [1013,'Buckme'],
+  [1055,'Buddy Griever for Mayor'],
+  [1096,'Burger Shot'],
+] as const
+
+export const compilationAds:Track[]=adChapters.slice(0,-1).map(([start,title],index)=>{
+  const end=adChapters[index+1][0]
+  return {id:`ad-youtube-${start}`,title,artist:'GTA VI radio commercial',duration:end-start,
+    youtube:adVideo,youtubeUrl:`https://www.youtube.com/watch?v=${adVideo}&t=${start}s`,youtubeClip:{start,end}}
+})
+
 export const defaults = {theme:'pink',neon:75,quality:'high',videoQuality:'1080p',brightness:100,saturation:105,blur:0,speed:1,rotation:45,rotate:true,crossfade:0.6,volume:.72,muted:false,low:0,mid:0,high:0,ambient:0,engine:0,rain:0,style:'waveform',intensity:80,reduced:false,grain:false,beat:true,static:false,radioAds:true,backgroundAudio:false,dj:false,immersiveInfo:true,saver:30,shortcuts:true,mode:'standard',live:true}
 export type Settings = typeof defaults
 const rockstarMedia='https://www.rockstargames.com/VI/_next/static/media/'

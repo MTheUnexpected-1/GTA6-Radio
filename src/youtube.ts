@@ -1,7 +1,7 @@
-import type { Settings } from './data'
+import type { Settings, Track } from './data'
 
 type Player = {
-  loadVideoById(options:{videoId:string;startSeconds:number}):void
+  loadVideoById(options:{videoId:string;startSeconds:number;endSeconds?:number}):void
   pauseVideo():void
   setVolume(volume:number):void
   mute():void
@@ -30,6 +30,7 @@ export class YouTubePlayback {
   private player?:Player
   private loading?:Promise<void>
   private active=false
+  private clip?:Track['youtubeClip']
   private disposed=false
   constructor(private ended:()=>void){}
   ready(){
@@ -47,12 +48,28 @@ export class YouTubePlayback {
     })).catch(error=>{this.loading=undefined;throw error})
   }
   private report(message:string){window.dispatchEvent(new CustomEvent('youtube-notice',{detail:message}))}
-  play(videoId:string,startSeconds:number,settings:Settings){this.active=true;this.update(settings);this.player!.loadVideoById({videoId,startSeconds})}
+  play(videoId:string,startSeconds:number,settings:Settings,clip?:Track['youtubeClip']){
+    this.active=true
+    this.clip=clip
+    this.update(settings)
+    this.player!.loadVideoById({videoId,startSeconds:startSeconds+(clip?.start??0),endSeconds:clip?.end})
+  }
   pause(){this.active=false;this.player?.pauseVideo?.()}
   update(settings:Settings){if(!this.player?.setVolume)return;this.player.setVolume(settings.volume*100);if(settings.muted)this.player.mute();else this.player.unMute()}
   get media(){
     const player=this.player
-    return {get currentTime(){return player?.getCurrentTime?.()??0},set currentTime(value:number){player?.seekTo(value,true)},get duration(){return player?.getDuration?.()??0},src:'youtube'}
+    const clip=this.clip
+    const start=clip?.start??0
+    const length=clip?clip.end-clip.start:undefined
+    return {
+      get currentTime(){
+        const time=Math.max(0,(player?.getCurrentTime?.()??0)-start)
+        return length===undefined?time:Math.min(length,time)
+      },
+      set currentTime(value:number){player?.seekTo(value+start,true)},
+      get duration(){return length??player?.getDuration?.()??0},
+      src:'youtube',
+    }
   }
   destroy(){this.disposed=true;this.active=false;this.player?.destroy()}
 }

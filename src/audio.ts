@@ -132,7 +132,7 @@ export class AudioEngine {
       await this.youtube.ready()
       if(version!==this.version)return false
       this.usingYouTube=true
-      this.youtube.play(track.youtube,offset,this.latestSettings??settings)
+      this.youtube.play(track.youtube,offset,this.latestSettings??settings,track.youtubeClip)
       this.playing=true
       return true
     }

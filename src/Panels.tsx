@@ -82,7 +82,8 @@ export function Preferences({s,update,hasImportedVideo,isYouTube,adClips,importA
       <p className="shortcut-copy">Use your phone’s media controls for local audio and supported previews. YouTube tracks need an active page. For YouTube background playback, open the track in YouTube with an eligible plan.</p>
       <button className="action" onClick={openLocalLibrary}>Open local library</button>
       {toggle('radioAds','Radio ads')}
-      <p className="shortcut-copy">Play your imported recordings between songs in Live Radio. Add audio you have permission to use.</p>
+      <p className="shortcut-copy">Play GTA VI commercial chapters from the YouTube compilation in Live Radio. Imported recordings take priority on this device.</p>
+      <p className="shortcut-copy"><a href="https://www.youtube.com/watch?v=hGZ3ocHlRk4" target="_blank" rel="noreferrer">Open the ad compilation on YouTube</a></p>
       <UploadButton label="Import radio ads" icon={<Upload/>} accept={audioTypes} multiple onFiles={importAdClips}/>
       {adClips.map(clip=><div className="track-row" key={clip.id}><div className="track-meta"><b>{clip.title}</b></div>
         <button className="icon" aria-label={`Remove radio ad ${clip.title}`} onClick={()=>removeAdClip(clip.id)}><X size={15}/></button>

@@ -2,7 +2,7 @@ import { cleanPreferences } from './preferences'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { ChevronDown, ChevronLeft, ChevronRight, CloudLightning, CloudSun, Disc3, Expand, Heart, ListMusic, MapPin, Moon, Music2, Pause, Play, Radio, Repeat, RotateCw, Search, Settings2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
-import { defaults,defaultStation,demos,idents,midnightFootage,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
+import { defaults,defaultStation,demos,idents,midnightFootage,poster,scenes,stations,radioDial,sourceCollections,collectionIncludes,compilationAds,stationId,type Asset,type Playlist,type Settings,type Track } from './data'
 import { read,write,catalogue,localTrack,mergeTracks,trackIdentity } from './storage'
 import { AudioEngine,playable } from './audio'
 import { VideoPanel } from './VideoPanel'
@@ -43,6 +43,7 @@ export function App(){
   const update=(changes:Partial<Settings>)=>save(old=>({...old,...changes}))
   const [stored,setStored]=usePersist<Track[]>('tracks',[],setNotice)
   const [adClips,setAdClips]=usePersist<Track[]>('radio-ad-clips',[],setNotice)
+  const adQueue=adClips.length?adClips:compilationAds
   const [assets,setAssets]=useState<Asset[]>([])
   const [favourites,setFavourites]=usePersist<string[]>('favourites',[],setNotice)
   const [history,setHistory]=usePersist<string[]>('history',[],setNotice)
@@ -71,6 +72,7 @@ export function App(){
   const [fullscreen,setFullscreen]=useState(false)
   const [engine]=useState(()=>new AudioEngine())
   const booted=useRef(false)
+  const unavailableAd=useRef<()=>boolean>(()=>false)
   const adBreak=useRef<{next:Track;ad:Track}|undefined>(undefined)
   const songsUntilAd=useRef(1)
   const nextAd=useRef(0)
@@ -137,7 +139,7 @@ export function App(){
     return ()=>{events.forEach(event=>window.removeEventListener(event,wake));clearTimeout(timer)}
   },[settings.mode,settings.saver,page])
   useEffect(()=>{
-    const report=(event:Event)=>{engine.pause();setNotice((event as CustomEvent<string>).detail);setPlaying(false)}
+    const report=(event:Event)=>{if(unavailableAd.current())return;engine.pause();setNotice((event as CustomEvent<string>).detail);setPlaying(false)}
     window.addEventListener('youtube-notice',report)
     return ()=>window.removeEventListener('youtube-notice',report)
   },[engine])
@@ -224,6 +226,12 @@ export function App(){
     adBreak.current=undefined
     void begin(current.next)
   }
+  unavailableAd.current=()=>{
+    if(!adBreak.current?.ad.youtube)return false
+    setNotice('YouTube could not play this commercial. Returning to the station.')
+    finishAd()
+    return true
+  }
   const tune=(id:string)=>{
     if(settings.live&&collectionIncludes(track,station)){
       if(id===station&&playing)return
@@ -307,9 +315,9 @@ export function App(){
     const alternatives=list.filter(t=>t.id!==track.id)
     const next=shuffle&&alternatives.length?alternatives[Math.floor(Math.random()*alternatives.length)]:list[(index+direction+list.length)%list.length]
     if(!next)return
-    if(automatic&&settings.live&&settings.radioAds&&adClips.length&&!track.id.startsWith('ident-')&&--songsUntilAd.current<=0){
+    if(automatic&&settings.live&&settings.radioAds&&adQueue.length&&!track.id.startsWith('ident-')&&--songsUntilAd.current<=0){
       songsUntilAd.current=3
-      const ad=adClips[nextAd.current++%adClips.length]
+      const ad=adQueue[nextAd.current++%adQueue.length]
       const current={next,ad}
       adBreak.current=current
       void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
@@ -318,6 +326,10 @@ export function App(){
     void begin(next)
   }
   engine.onEnd=()=>skip(1,true)
+  // Seeking in YouTube can clear its end boundary; keep the break bounded.
+  useEffect(()=>{
+    if(playing&&isAd&&track.youtubeClip&&duration>0&&position>=duration)finishAd()
+  },[playing,isAd,track.youtubeClip,position,duration])
   engine.onInterrupted=()=>{offset.current=engine.media?.currentTime??0;setPlaying(false)}
   useEffect(()=>{
     if(playing&&adBreak.current&&(!settings.radioAds||!settings.live))finishAd()
@@ -409,6 +421,7 @@ export function App(){
   const mode=page==='Radio'?settings.mode:'standard'
   const progressDuration=trackId?(duration||track.duration||0):0
   const showOverlay=page!=='Radio'
+  const youtubeAd=Boolean(isAd&&track.youtube)
   return <div className={`app mode-${mode} ${hidden?'sleeping':''} ${reduced?'reduce-motion':''}`}>
     <Cinema scene={currentScene.id} video={getVideo(currentScene.id)} settings={renderSettings} onError={setNotice}/>
     <div className="vignette"/>
@@ -456,7 +469,7 @@ export function App(){
     </Panel></AnimatePresence>}</main>
     {mode==='immersive'&&settings.immersiveInfo&&<div className="immersive-song glass"><strong>{track.title}</strong><small>{track.artist}</small></div>}
     <button className="restore action" onClick={()=>update({mode:'standard'})}>Show controls</button>
-    <VideoPanel open={videoOpen} title={trackId&&track.youtube?track.title:undefined} close={()=>setVideoOpen(false)}/>
+    <VideoPanel open={videoOpen||youtubeAd} title={trackId&&track.youtube?track.title:undefined} commercial={youtubeAd} close={()=>{if(youtubeAd)finishAd();setVideoOpen(false)}}/>
     <div className="dock">
       <div className="dock-label"><span><i/> {trackId&&track.youtube?'YOUTUBE RADIO':'CINEMATIC DRIVE'}</span><button onClick={()=>navTo('Stations')}><Radio size={12}/> {settings.live?'LIVE RADIO':'MUSIC PLAYER'}</button><button className="stream-shortcut" onClick={()=>{navTo('Tracks');setCatalogueStation('');setTrackSource('streaming')}}><Music2 size={12}/> STREAM TRACKS</button></div>
       <section className="player glass" aria-label="Music player">
@@ -471,7 +484,7 @@ export function App(){
           <button className={'icon optional '+(repeat?'accent':'')} aria-label="Repeat" aria-pressed={repeat} title="Repeat track in music player mode" onClick={()=>{setRepeat(!repeat);update({live:false})}}><Repeat size={18}/></button>
         </div>
         <div className="volume"><button className="icon" aria-label={settings.muted?'Unmute':'Mute'} onClick={()=>update({muted:!settings.muted})}>{settings.muted||settings.volume===0?<VolumeX size={21}/>:<Volume2 size={21}/>}</button><input style={{'--fill':(settings.muted?0:settings.volume*100)+'%'} as CSSProperties} aria-label="Volume" type="range" min="0" max="1" step=".01" value={settings.muted?0:settings.volume} onChange={e=>update({volume:Number(e.target.value),muted:false})}/></div>
-        <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen} onClick={()=>setVideoOpen(!videoOpen)}>Video {videoOpen?'▾':'▴'}</button><button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
+        <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen||youtubeAd} onClick={()=>{if(youtubeAd)finishAd();else setVideoOpen(!videoOpen)}}>{youtubeAd?'Skip ad':'Video'} {videoOpen||youtubeAd?'▾':'▴'}</button><button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
         <div className="progress"><small>{timeText(position)}</small><input aria-label="Track progress" type="range" min="0" max={progressDuration||1} step=".1" value={Math.min(position,progressDuration)} style={{'--fill':(progressDuration?position/progressDuration*100:0)+'%'} as CSSProperties} onChange={e=>seek(Number(e.target.value))}/><small>{timeText(progressDuration)}</small></div>
       </section>
       <section className="scenes" aria-label="Cinematic scene selector">
