@@ -187,6 +187,7 @@ Planned / exploratory features, not currently shipped:
 | [Radio schedule](https://six.mics.dev/radio/schedule) | Scheduling reference |
 | [CherryXIV / GTA-VI-RadioSimulator](https://github.com/CherryXIV/GTA-VI-RadioSimulator) | Community simulation reference |
 | [Commercial compilation](https://www.youtube.com/watch?v=hGZ3ocHlRk4) | YouTube commercial playback |
+| [Viced.gg Gallery](https://viced.gg/gallery) | Temporary cinematic gallery reference while original driving footage is in development |
 | [Leonida Hub](https://leonidahub.org/) | Additional station imagery |
 | [GTA 6 Radio List](https://gta6radiolist.com/tracks) | Manual catalogue reference |
 | [Official GTA VI gallery](https://www.rockstargames.com/VI/media/screenshots) | Scene reference imagery |
