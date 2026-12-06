@@ -19,13 +19,12 @@ An unofficial, browser-based cinematic radio experience inspired by Grand Theft 
 
 ## 🌴 Vice City sunset console
 
-The new interface brings the Leonida nightlife aesthetic to the radio: neon glass navigation, a large now-playing display, station artwork, animated decorative spectrum bars and a compact environmental dashboard.
+The radio interface includes a now-playing display, station artwork, animated spectrum bars, and an environmental dashboard.
 
 - **Desktop and mobile:** responsive controls and a scenic-first phone gallery.
 - **Cinematic gallery:** 2,317 externally linked images across 14 shuffled Viced albums.
-- **Environment:** Miami-local clock, approximate day/night phase and explicitly simulated temperature and weather. These are not live game telemetry.
-- **Cruise and immersive modes:** keep the scenery visible with reduced controls.
-- **Future gameplay footage:** the cinematic layer can be paired with recorded location, time and weather metadata when available.
+- **Environment:** Miami-local clock, approximate day/night phase, and simulated temperature and weather.
+- **Cruise and immersive previews:** the home screen previews these experiences under Coming Soon.
 
 
 ## 🌴 Welcome to Leonida
@@ -40,7 +39,7 @@ Tune into your favourite station, cruise through cinematic scenes and discover t
 
 </div>
 
-*Catalogue figures describe the supplied project data, not a guarantee that every external recording is playable.*
+*Catalogue totals describe the source data. Playback depends on host availability and embedding permissions.*
 
 ## 📡 On the air
 
@@ -51,11 +50,23 @@ Tune into your favourite station, cruise through cinematic scenes and discover t
 | DJ recordings and jingles | Favourites and listening history |
 | Station-specific repeat protection | Local audio imports and playlists |
 
-- **Cinematic experience:** independent scene rotation, neon themes, immersive and cruise modes.
+- **Cinematic experience:** independent scene rotation, neon themes, and display settings.
 - **Streaming:** YouTube music and commercial chapters, plus optional external radio recordings.
 - **Personal library:** import audio, search catalogue metadata, assign stations and build playlists.
 - **Audio controls:** volume, mute, local equalizer, crossfade, ambience and visualization.
 - **Responsive interface:** desktop and mobile layouts, with a dedicated listening guide for browser-specific playback behaviour.
+
+## Accounts, library, and charts
+
+| Where | What it does |
+| --- | --- |
+| **Account → Security** | Manage sign-in email and password, linked Google, Discord, and GitHub accounts, passkeys, and authenticator-app 2FA. |
+| **Account → Activity** | See signed-in sessions, browser and OS details, recorded IPs, and the last 30 days of sign-ins, sign-outs, and security changes when available. The current device may also show an approximate network country. |
+| **Account → Cloud library** | Manually upload favourites and playlists, then download and merge them on another device. |
+| **Tracks → Most played** | Rank plays recorded in the current browser. |
+| **Tracks → Worldwide** | Rank linked catalogue videos by lifetime YouTube views, with public likes and comments when available. |
+
+Guest listening and local imports are available without an account. Account Activity can sign you out of all devices, and the same option is available when saving a password change. Other sessions lose access as their current access tokens expire. The cloud library stores track references and playlist metadata. Audio files and local play history stay in the browser.
 
 ## 🎙️ The station dial
 
@@ -88,9 +99,9 @@ The live radio scheduler is inspired by community research into GTA VI radio beh
 | DJ / jingles / ads | Optional shared external recording pool, enabled by default for new preferences |
 | Ident eligibility | Approximately five-minute threshold |
 | Song repetition | Station-specific recent-track protection |
-| Game clock / weather | Not required by the radio scheduler |
+| Game clock / weather | Simulated display values independent of radio scheduling |
 
-These are approximate scheduling rules, not an exact recreation of Rockstar's internal engine. The shared external clip pool is experimental; individual recording URLs and long-running playback still require validation. Some stations are excluded from commercial scheduling.
+The shared experimental clip pool and timing rules approximate community observations. Individual recording URLs and long-running playback still require validation. Some stations are excluded from commercial scheduling.
 
 ## 🌆 The cinematic drive
 
@@ -119,11 +130,15 @@ Scenes run independently of the music. Built-in scenes use stills and selected m
 | `src/data.ts` | Stations, scenes, track types and commercial metadata |
 | `src/storage.ts` | IndexedDB and local imports |
 | `src/Panels.tsx` | Library, playlists and settings |
-| `public/media/` | Built-in artwork and demonstration loops |
+| `src/auth.ts` and `src/Account.tsx` | Supabase sign-in, account preferences, and security settings |
+| `src/AccountActivity.tsx` | Signed-in devices, activity history, and global sign-out |
+| `supabase/migrations/` | Cloud library and account security database changes |
+| `scripts/youtube-chart.mjs` | Public YouTube statistics snapshot at build time |
+| `public/*.html` | Terms, privacy, listening guide, and credits |
 
 ## 🚀 Run locally
 
-Requires Node.js 20.19+ or 22.12+ and npm.
+Use Node.js 22 and npm. The repository pins Node.js 22.22.0 in `.node-version`.
 
 ```bash
 git clone https://github.com/MTheUnexpected-1/GTA6-Radio.git
@@ -139,7 +154,11 @@ npm run build
 npm run preview
 ```
 
-The production build is generated in `dist/`. Browser storage is origin-specific.
+The production build is generated in `dist/`. Browser storage is origin-specific. Local guest playback can be tested without an account. OAuth redirects depend on Supabase configuration, and passkeys are bound to the live Radio domain.
+
+### Worldwide chart builds
+
+Set a restricted YouTube Data API v3 key as `YOUTUBE_DATA_API_KEY` in the build environment. The build publishes public view, like, and comment counts and stamps the snapshot with its fetch date. A new successful build refreshes the snapshot. The chart hides snapshots that reach 30 days old. Builds without a key leave the worldwide chart unavailable.
 
 ### Keyboard shortcuts
 
@@ -179,11 +198,11 @@ npm run test:smoke
 node scripts/youtube-smoke.mjs
 ```
 
-The browser smoke suite expects Chromium at `/usr/bin/chromium` or `CHROMIUM_PATH`. The YouTube smoke script uses Microsoft Edge and a mocked API; it does not verify real video availability.
+The browser smoke suite expects Chromium at `/usr/bin/chromium` or `CHROMIUM_PATH` and reads local audio and video fixtures from `public/media/`. Those fixtures are absent from the current checkout. The YouTube smoke script uses a mocked API to exercise the player interface.
 
 ## 🛣️ Beyond the horizon
 
-Planned / exploratory features, not currently shipped:
+Planned and exploratory features include:
 
 - **Live Drive:** continuous driving footage from Vice City and surrounding areas.
 - **80-hour cinematic library:** varied routes, weather, vehicles and camera angles.
@@ -210,7 +229,7 @@ Manual catalogue imports should respect the source's [terms](https://gta6radioli
 
 External media availability depends on region, browser, embedding permissions and source availability. Local equalizer and crossfade settings apply to local audio; background playback varies by browser. Imported files and preferences use browser storage.
 
-This is an unofficial fan project, not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. Third-party music, recordings, trademarks and artwork belong to their respective owners. External streaming does not itself establish reuse permission. The project does not host the external radio recordings.
+This unofficial fan project operates independently of Rockstar Games and Take-Two Interactive. Third-party music, recordings, trademarks, and artwork belong to their respective owners. Rights holders and external providers determine how their material can be used.
 
 [Terms of Service](https://radio.gtaviservice.com/terms.html) · [Privacy Policy](https://radio.gtaviservice.com/privacy.html) · [Report an issue](https://github.com/MTheUnexpected-1/GTA6-Radio/issues)
 
@@ -225,7 +244,3 @@ This is an unofficial fan project, not affiliated with or endorsed by Rockstar G
 Made by [MTheUnexpected](https://github.com/MTheUnexpected-1).
 
 </div>
-
-### YouTube worldwide chart
-
-Enable YouTube Data API v3 for a Google Cloud project and set a restricted API key as `YOUTUBE_DATA_API_KEY` in the Render static site's environment. The production build batches catalogue video IDs and publishes only the public view, like, and comment totals. A new deploy refreshes the snapshot. The chart shows its refresh date and stops displaying snapshots after 30 days. The build can run without the key, in which case the chart displays an unavailable state.
