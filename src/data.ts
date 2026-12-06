@@ -70,7 +70,7 @@ export const scenes = [
   {id:'express',name:'Neon Fuel Stop',area:'VICE CITY, LEONIDA',time:'10:27 PM',weather:'Light rain',temp:77},
   {id:'midnight',name:'Midnight Cruise',area:'SOUTHERN COAST',time:'12:08 AM',weather:'Clear skies',temp:76},
 ]
-export type Track = {id:string; title:string; artist?:string; album?:string; station?:string; genre?:string; duration?:number; year?:number; artwork?:string; links?:string[]; file?:Blob; demo?:string; preview?:string; youtube?:string; youtubeUrl?:string; youtubeClip?:{start:number;end?:number}; sourceCategory?:string; categories?:string[]; primaryStationId?:string; stationIds?:string[]; playlistIds?:string[]}
+export type Track = {id:string; title:string; artist?:string; album?:string; station?:string; genre?:string; duration?:number; year?:number; artwork?:string; links?:string[]; file?:Blob; demo?:string; preview?:string; externalAudio?:string; youtube?:string; youtubeUrl?:string; youtubeClip?:{start:number;end?:number}; sourceCategory?:string; categories?:string[]; primaryStationId?:string; stationIds?:string[]; playlistIds?:string[]}
 export type Asset = {id:string; kind:'video'|'art'|'logo'; target:string; file:Blob; name:string; quality?:string}
 export type Playlist = {id:string; name:string; tracks:string[]}
 export const demos:Track[] = [
@@ -261,7 +261,7 @@ export const compilationAds:Track[]=adChapters.map(([start,title],index)=>{
     youtube:adVideo,youtubeUrl:`https://www.youtube.com/watch?v=${adVideo}&t=${start}s`,youtubeClip:{start,end}}
 })
 
-export const defaults = {theme:'pink',neon:75,quality:'high',videoQuality:'1080p',brightness:100,saturation:105,blur:0,speed:1,rotation:45,rotate:true,crossfade:0.6,volume:.72,muted:false,low:0,mid:0,high:0,ambient:0,engine:0,rain:0,style:'waveform',intensity:80,reduced:false,grain:false,beat:true,static:false,radioAds:true,dj:false,immersiveInfo:true,saver:30,shortcuts:true,mode:'standard',live:true}
+export const defaults = {theme:'pink',neon:75,quality:'high',videoQuality:'1080p',brightness:100,saturation:105,blur:0,speed:1,rotation:45,rotate:true,crossfade:0.6,volume:.72,muted:false,low:0,mid:0,high:0,ambient:0,engine:0,rain:0,style:'waveform',intensity:80,reduced:false,grain:false,beat:true,static:false,radioAds:true,experimentalRadio:false,dj:false,immersiveInfo:true,saver:30,shortcuts:true,mode:'standard',live:true}
 export type Settings = typeof defaults
 const rockstarMedia='https://www.rockstargames.com/VI/_next/static/media/'
 const sceneShots: Record<string,string> = {
