@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, Check, Cloud, KeyRound, Link2, Shield, UserRound, X } from 'lucide-react'
 import type { Factor, PasskeyListItem } from '@supabase/supabase-js'
-import { productionOrigin, result, supabase, type AccountSession } from './auth'
+import { productionOrigin, result, supabase, verifyCurrentPassword, type AccountSession } from './auth'
 
 const auth = supabase.auth
 const providers = { google: 'Google', discord: 'Discord', github: 'GitHub' } as const
@@ -33,6 +33,12 @@ export function AccountControl({ onSync }: {
   const [recovery, setRecovery] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [passwordSet, setPasswordSet] = useState<boolean | null>(null)
+  const [passwordStatusError, setPasswordStatusError] = useState(false)
+  const [signInEmail, setSignInEmail] = useState('')
+  const [signup, setSignup] = useState(false)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [factorId, setFactorId] = useState('')
@@ -78,6 +84,10 @@ export function AccountControl({ onSync }: {
     setPasskeys(null)
     setNotifications([])
     setFactorId('')
+    setPasswordSet(null)
+    setSignInEmail('')
+    setConfirmPassword('')
+    setCurrentPassword('')
   }, [accountId])
 
   useEffect(() => {
@@ -139,6 +149,20 @@ export function AccountControl({ onSync }: {
   }, [open, accountId, checked, verified, recovery, busy])
 
   useEffect(() => {
+    if (!open || !session || !verified || recovery || section !== 'connections') return
+    let current = true
+    setPasswordStatusError(false)
+    void supabase.rpc('radio_has_password').then(({ data, error }) => {
+      if (!current) return
+      if (error || typeof data !== 'boolean') {
+        setPasswordSet(null)
+        setPasswordStatusError(true)
+      } else setPasswordSet(data)
+    })
+    return () => { current = false }
+  }, [open, accountId, verified, recovery, section])
+
+  useEffect(() => {
     if (open) dialog.current?.showModal()
   }, [open])
 
@@ -161,6 +185,11 @@ export function AccountControl({ onSync }: {
   const linkedProviders = new Set(session?.user.identities?.map(identity => identity.provider) ?? session?.user.app_metadata.providers)
   const openSection = (target: typeof section) => {
     setSection(target)
+    setPassword('')
+    setConfirmPassword('')
+    setCurrentPassword('')
+    setError('')
+    setMessage('')
     dialog.current?.scrollTo({ top: 0 })
   }
   const link = (provider: Provider) => run(async () => {
@@ -252,15 +281,51 @@ export function AccountControl({ onSync }: {
                   : <button onClick={() => void link(provider)}>Link {providers[provider]}</button>}
               </div>)}
             </section>}
+            {accountPage && section === 'connections' && <section className="account-card">
+              <h3>Sign-in email</h3>
+              {session.user.email && <p>Current email: {session.user.email}</p>}
+              {session.user.new_email && <p>Awaiting confirmation for {session.user.new_email}.</p>}
+              <form onSubmit={event => {
+                event.preventDefault()
+                void run(async () => {
+                  const { user } = result(await auth.updateUser({ email: signInEmail.trim() }, { emailRedirectTo: redirectTo }))
+                  setSignInEmail('')
+                  setMessage(user?.new_email ? 'Check your inboxes for confirmation links.' : 'Sign-in email updated.')
+                })
+              }}>
+                <label>{session.user.email ? 'New email address' : 'Email address'}<input type="email" autoComplete="email" value={signInEmail} onChange={event => setSignInEmail(event.target.value)} required/></label>
+                <button disabled={!signInEmail.trim() || signInEmail.trim().toLowerCase() === session.user.email?.toLowerCase()}>Save email address</button>
+              </form>
+            </section>}
             {(recovery || section === 'connections') && <section className="account-card">
-              {!recovery && <><h3>Email and password</h3><p>Set a password to sign in with {session.user.email || 'your email address'}.</p></>}
-            <label>{recovery ? 'Choose a new password' : 'New password'}<input type="password" autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)}/></label>
-            <button disabled={password.length < 8} onClick={() => void run(async () => {
-              result(await auth.updateUser({ password }))
-              setPassword('')
-              setRecovery(false)
-              setMessage('Password updated.')
-            })}>{recovery ? 'Update password' : 'Save password'}</button>
+              <h3>{recovery ? 'Reset password' : passwordSet ? 'Change password' : passwordSet === false ? 'Set a password' : 'Password'}</h3>
+              {!recovery && passwordSet === null && <p role="status">{passwordStatusError ? 'Password status is unavailable. Reopen Sign-in methods to retry.' : 'Checking password status…'}</p>}
+              {(recovery || (passwordSet !== null && session.user.email)) && <form onSubmit={event => {
+                event.preventDefault()
+                if (password.length < 8 || password !== confirmPassword || (!recovery && passwordSet === null)) return
+                void run(async () => {
+                  const changing = !recovery && passwordSet === true
+                  if (changing) await verifyCurrentPassword(session, currentPassword)
+                  result(await auth.updateUser({ password, ...(changing ? { current_password: currentPassword } : {}) }))
+                  setPassword('')
+                  setConfirmPassword('')
+                  setCurrentPassword('')
+                  setPasswordSet(true)
+                  setRecovery(false)
+                  setMessage('Password saved.')
+                })
+              }}>
+                {!recovery && passwordSet && <label>Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} required/></label>}
+                <label>New password<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={event => setPassword(event.target.value)} required/></label>
+                <label>Confirm new password<input type="password" autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required/></label>
+                {confirmPassword && password !== confirmPassword && <p role="status">Passwords must match.</p>}
+                <button className="account-primary" disabled={password.length < 8 || password !== confirmPassword || (!recovery && passwordSet === true && !currentPassword)}>Save password</button>
+              </form>}
+              {!recovery && !session.user.email && <p>Add and confirm a sign-in email to use a password.</p>}
+              {!recovery && passwordSet && session.user.email && <button onClick={() => void run(async () => {
+                result(await auth.resetPasswordForEmail(session.user.email!, { redirectTo }))
+                setMessage('Check your email for a password reset link.')
+              })}>Send password reset link</button>}
             </section>}
             {accountPage && section === 'cloud' && <section className="account-card">
               <h3>Cloud library</h3>
@@ -331,20 +396,29 @@ export function AccountControl({ onSync }: {
           })}>Sign out</button> : <>
             <form onSubmit={event => {
               event.preventDefault()
+              if (signup && (password.length < 8 || password !== confirmPassword)) return
               void run(async () => {
-                result(await auth.signInWithPassword({ email, password }))
+                if (signup) {
+                  const data = result(await auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirectTo } }))
+                  setMessage(data.session ? 'Account created.' : 'Check your email to confirm your account.')
+                } else {
+                  result(await auth.signInWithPassword({ email: email.trim(), password }))
+                }
                 setPassword('')
+                setConfirmPassword('')
               })
             }}>
               <label>Email<input type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required/></label>
-              <label>Password<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required/></label>
-              <button disabled={!email || !password}>Sign in with email</button>
+              <label>Password<input type="password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={signup ? 8 : undefined} value={password} onChange={event => setPassword(event.target.value)} required/></label>
+              {signup && <label>Confirm password<input type="password" autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required/></label>}
+              {signup && confirmPassword && password !== confirmPassword && <p role="status">Passwords must match.</p>}
+              <button disabled={!email || !password || (signup && (password.length < 8 || password !== confirmPassword))}>{signup ? 'Create account with email' : 'Sign in with email'}</button>
             </form>
-            <button disabled={!email || password.length < 8} onClick={() => void run(async () => {
-              const data = result(await auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } }))
+            <button onClick={() => {
+              setSignup(!signup)
               setPassword('')
-              setMessage(data.session ? 'Account created.' : 'Check your email to confirm your account.')
-            })}>Create account</button>
+              setConfirmPassword('')
+            }}>{signup ? 'Back to sign in' : 'Create account'}</button>
             <button disabled={!email} onClick={() => void run(async () => {
               result(await auth.resetPasswordForEmail(email, { redirectTo }))
               setMessage('If the account exists, a reset email has been requested.')
