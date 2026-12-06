@@ -511,3 +511,15 @@ nav button[aria-current="page"],
 .gallery-popover .scene-strip{min-width:0}
 @media(min-width:761px){.topbar .top-controls{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(160px,24%) 38px 38px!important;gap:12px}.topbar .top-controls nav{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));width:100%!important;max-width:none!important;min-width:0}.topbar .top-controls nav button{width:100%!important;justify-content:center!important}.topbar .search{width:100%;max-width:none}}
 @media(max-width:760px){.gallery-popover{top:124px;left:8px;right:8px;width:auto}.topbar .gallery-toggle{flex:none}}
+
+/* Shared library, stations, playlists and preferences surfaces */
+.overlay,.overlay.settings-overlay,.mode-compact .overlay{top:98px;left:max(100px,7vw);right:24px;bottom:150px;z-index:7}
+.panel,.settings-overlay .panel{box-sizing:border-box;height:100%;padding:0 24px 20px;border-radius:20px;background:linear-gradient(145deg,#211329f7,#110e1bf7);border:1px solid #f8c6ec24;box-shadow:0 14px 45px #0005;overscroll-behavior:contain;scrollbar-width:thin}
+.panel header,.settings-overlay .panel header{position:sticky;top:0;z-index:2;padding:18px 0 14px;margin:0 0 16px;background:#211329;border-bottom:1px solid #f8c6ec20;align-items:center}
+.panel header small{display:none}.panel h1{font-size:27px;margin:0 0 5px}.panel header p{color:#bfb0c6}
+.panel header .icon{width:40px;height:40px;border:1px solid #ffffff20;border-radius:12px;flex:none}
+.panel .track-row{padding:12px 10px;min-height:56px;border-radius:8px}
+.panel .track-row:hover{background:#ffffff08}
+.panel .action,.panel .filters button,.panel .toolbar select{border-radius:10px;min-height:34px}
+.panel .toolbar{gap:8px;flex-wrap:wrap}
+@media(max-width:760px){.overlay,.overlay.settings-overlay,.overlay:not(.settings-overlay),.mode-compact .overlay{top:124px;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:8}.panel,.settings-overlay .panel{padding:0 12px 16px;border-radius:16px}.panel header,.settings-overlay .panel header{padding:12px 0;margin-bottom:12px}.panel h1{font-size:23px}.panel .track-row{padding:10px 3px;gap:6px;flex-wrap:wrap}.panel .action,.panel .filters button{min-height:38px}.panel header .icon{width:44px;height:44px}}
