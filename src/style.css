@@ -414,3 +414,16 @@ nav button[aria-current="page"],
 }
 .site-policies .creator-credit{margin-right:auto;color:#ff9cc9;font-weight:600}
 @media(max-width:760px){.site-policies .creator-credit{margin-right:0;flex-basis:100%;justify-content:center}}
+
+/* Keep the transport centered independently of song title and ad controls. */
+@media(min-width:1051px){
+ .player,.mode-compact .player{grid-template-columns:minmax(0,1fr) 220px minmax(0,1fr);position:relative}
+ .player .transport{grid-column:2;grid-row:1;width:220px;justify-content:center}
+ .player .favourite{grid-column:1;grid-row:1;justify-self:end}
+ .player .volume{grid-column:3;grid-row:1;max-width:124px;justify-self:start}
+ .player-tools{grid-column:3;grid-row:1;justify-self:end}
+ .player .album{grid-column:1;grid-row:1;justify-self:start}
+ .player .song{grid-column:1;grid-row:1;min-width:0;margin-left:66px;margin-right:42px}
+ .player .progress{grid-column:1/-1}
+ .player .volume{max-width:clamp(48px,calc((100vw - 1000px)/2),124px)}
+}
