@@ -501,7 +501,7 @@ export function App(){
     <div className="vignette"/>
     <header className="topbar">
       <button className="brand" aria-label="GTA VI Radio home" onClick={()=>navTo('Radio')}>
-        <img style={{width:"clamp(86px,9vw,140px)",height:"auto",maxHeight:"none",clipPath:"inset(0 round 18px)",borderRadius:"18px",transform:"none",mixBlendMode:"normal",objectFit:"contain"}} className="brand-logo" src="/GTA%20VI%20Radio%20Logo.jpeg" alt=""/>
+        <span style={{display:"block",width:"clamp(86px,9vw,140px)",aspectRatio:"1",overflow:"hidden",borderRadius:18,position:"relative",background:"#09070e"}}><img className="brand-logo" src="/GTA%20VI%20Radio%20Logo.jpeg" alt="" style={{position:"absolute",inset:0,width:"100%",height:"100%",maxWidth:"none",maxHeight:"none",objectFit:"contain",clipPath:"none",borderRadius:0,transform:"scale(1.28)",mixBlendMode:"normal",margin:0,padding:0}}/></span>
       </button>
       <div className="top-controls">
         <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} aria-current={page===name?'page':undefined} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}</nav>
