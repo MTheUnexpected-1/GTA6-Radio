@@ -61,11 +61,12 @@ export const radioDial = [
 ]
 export const collectionIncludes=(track:Track,id:string)=>id===''||Boolean(track.stationIds?.includes(id)||track.playlistIds?.includes(id))
 export const defaultStation = 'vice-city-fm'
-export const galleryAlbums = Object.entries(gallery).map(([id,images])=>({id,name:id.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()),images}))
-export const scenes = galleryAlbums.flatMap(album=>album.images.map((url,index)=>({id:album.id+'-'+index,name:url.split('/').pop()!.replace(/\.webp$/,'').replace(/-/g,' '),area:album.name,time:'',weather:'Gallery',temp:0,url,album:album.id})))
-// Start with scenery, then shuffle the remaining catalogue once per session.
-const first=scenes.findIndex(s=>s.album==='locations'); if(first>0) [scenes[0],scenes[first]]=[scenes[first],scenes[0]]
-for(let i=scenes.length-1;i>1;i--){const j=1+Math.floor(Math.random()*i);[scenes[i],scenes[j]]=[scenes[j],scenes[i]]}
+function shuffled<T>(items:T[]):T[]{const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+export const galleryAlbums = shuffled(Object.entries(gallery).map(([id,images])=>({id,name:id.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()),images:shuffled(images)})))
+const queues=galleryAlbums.map(album=>album.images.map((url,index)=>({id:album.id+'-'+index,name:url.split('/').pop()!.replace(/\.webp$/,'').replace(/-/g,' '),area:album.name,time:'',weather:'Gallery',temp:0,url,album:album.id})))
+// Interleave randomized albums so large collections do not dominate early rotation.
+export const scenes: (typeof queues)[number][number][]=[]
+while(queues.some(q=>q.length)){for(const q of shuffled(queues.filter(q=>q.length))){const item=q.pop();if(item)scenes.push(item)}}
 const galleryById=new Map(scenes.map(s=>[s.id,s.url]))
 export type Track = {id:string; title:string; artist?:string; album?:string; station?:string; genre?:string; duration?:number; year?:number; artwork?:string; links?:string[]; file?:Blob; demo?:string; preview?:string; externalAudio?:string; youtube?:string; youtubeUrl?:string; youtubeClip?:{start:number;end?:number}; sourceCategory?:string; categories?:string[]; primaryStationId?:string; stationIds?:string[]; playlistIds?:string[]}
 export type Asset = {id:string; kind:'video'|'art'|'logo'; target:string; file:Blob; name:string; quality?:string}
