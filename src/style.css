@@ -701,4 +701,3 @@ nav button[aria-current="page"],
 .account-secret { overflow-wrap: anywhere; }
 .top-tool[aria-label="Account"], .top-tool[aria-label="Sign in"] { flex-shrink: 0; }
 
-.account-dialog .account-opt-in { display: flex; align-items: center; }

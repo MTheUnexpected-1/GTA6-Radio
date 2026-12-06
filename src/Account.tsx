@@ -6,10 +6,7 @@ import { productionOrigin, result, supabase, type AccountSession } from './auth'
 
 const auth = supabase.auth
 
-export function AccountControl({ onSession, onSync, shareListening, setShareListening }: {
-  shareListening: boolean
-  setShareListening: (share: boolean) => void
-  onSession: (session: AccountSession | null) => void
+export function AccountControl({ onSync }: {
   onSync: (session: AccountSession, action: 'save' | 'restore') => Promise<string>
 }) {
   const [session, setSession] = useState<AccountSession | null>(null)
@@ -60,7 +57,6 @@ export function AccountControl({ onSession, onSync, shareListening, setShareList
     setChecked(false)
     setAssuranceFailed(false)
     setVerified(false)
-    onSession(null)
     if (!session) {
       setChecked(true)
       return
@@ -72,7 +68,6 @@ export function AccountControl({ onSession, onSync, shareListening, setShareList
         const allowed = assurance.nextLevel !== 'aal2' || assurance.currentLevel === 'aal2'
         setVerified(allowed)
         if (!allowed) setOpen(true)
-        if (allowed && !recovery) onSession(session)
       } catch (err) {
         if (current) {
           setAssuranceFailed(true)
@@ -84,7 +79,7 @@ export function AccountControl({ onSession, onSync, shareListening, setShareList
       }
     })()
     return () => { current = false }
-  }, [session?.access_token, recovery, onSession])
+  }, [session?.access_token])
 
   useEffect(() => {
     if (!open || !accountId || !checked) return
@@ -183,8 +178,6 @@ export function AccountControl({ onSession, onSync, shareListening, setShareList
               <p>Transfer your favourites and playlists between devices using your account.</p>
               <button onClick={() => void run(async () => setMessage(await onSync(session, 'save')))}>Upload to cloud</button>
               <button onClick={() => void run(async () => setMessage(await onSync(session, 'restore')))}>Download and merge from cloud</button>
-              <h3>Worldwide statistics</h3>
-              <label className="account-opt-in"><input type="checkbox" checked={shareListening} onChange={event => setShareListening(event.target.checked)}/> Include my catalogue listening from this device</label>
               <h3>Security notifications</h3>
               {notificationError ? <p>Security notifications are temporarily unavailable.</p>
                 : notifications.length ? <ul>{notifications.map(notification => <li key={notification.id}>

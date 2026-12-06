@@ -97,8 +97,7 @@ export function Streaming({ tracks, query, active, station, setStation, shuffle,
 }
 
 
-export function MostPlayed({tracks,counts,query,active,play,worldwide=false}:{
-  worldwide?:boolean
+export function MostPlayed({tracks,counts,query,active,play}:{
   tracks:Track[]
   counts:Record<string,number>
   query:string
@@ -109,16 +108,75 @@ export function MostPlayed({tracks,counts,query,active,play,worldwide=false}:{
   const ranked=tracks.filter(track=>playable(track)&&counts[track.id]>0)
     .sort((a,b)=>counts[b.id]-counts[a.id]||a.title.localeCompare(b.title))
   const rows=ranked.filter(track=>[track.title,track.artist,track.station].some(text=>text?.toLowerCase().includes(term)))
-  return <section aria-label={worldwide?'Worldwide most played':'Most played tracks'}>
-    <h3 className="playlist-heading">{worldwide?'Most played worldwide':'Most played on this device'}</h3>
-    <p className="shortcut-copy">{worldwide?'Past 30 days. One count per track per listener per day, after three seconds of playback. Tracks appear after three listeners contribute.':'A track counts after three seconds of playback.'}</p>
+  return <section aria-label="Most played tracks">
+    <h3 className="playlist-heading">Most played on this device</h3>
+    <p className="shortcut-copy">A track counts after three seconds of playback.</p>
     <ol className="most-played-list">
       {rows.map(track=><li className={'track-row '+(active===track.id?'stream-selected':'')} key={track.id}>
         <div className="track-meta"><b>{track.title}</b><small>{track.artist||'Unknown artist'}</small></div>
-        <span className="play-count">{counts[track.id]} {worldwide?'listener-days':counts[track.id]===1?'play':'plays'}</span>
+        <span className="play-count">{counts[track.id]} {counts[track.id]===1?'play':'plays'}</span>
         <button className="action" aria-label={`Play ${track.title}`} onClick={()=>play(track,rows)}><Play size={14}/> Play</button>
       </li>)}
     </ol>
-    {!rows.length&&<p className="empty">{ranked.length?'No played tracks match your search.':worldwide?'No tracks have enough listeners to appear yet.':'Play a few tracks to start your chart.'}</p>}
+    {!rows.length&&<p className="empty">{ranked.length?'No played tracks match your search.':'Play a few tracks to start your chart.'}</p>}
+  </section>
+}
+
+type VideoStats = { views: string; likes?: string; comments?: string }
+type ChartSnapshot = { fetchedAt: string; videos: Record<string, VideoStats> }
+
+export function YouTubeChart({ tracks, query, active, play }: {
+  tracks: Track[]
+  query: string
+  active: string
+  play: (track: Track, queue: Track[]) => void
+}) {
+  const [snapshot, setSnapshot] = useState<ChartSnapshot | null | undefined>()
+  const [limit, setLimit] = useState(pageSize)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetch('/youtube-chart.json', { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error('YouTube statistics unavailable')
+      const data = await response.json() as ChartSnapshot
+      const age = Date.now() - Date.parse(data.fetchedAt)
+      if (!data.videos || !Number.isFinite(age) || age >= 30 * 86400000) throw new Error('YouTube statistics expired')
+      setSnapshot(data)
+    }).catch(() => {
+      if (!controller.signal.aborted) setSnapshot(null)
+    })
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => setLimit(pageSize), [query])
+
+  const term = query.trim().toLowerCase()
+  const rows = tracks.flatMap(track => {
+    const stats = track.youtube && snapshot?.videos[track.youtube]
+    if (!stats || ![track.title, track.artist, track.station].some(value => value?.toLowerCase().includes(term))) return []
+    return [{ track, stats }]
+  }).sort((a, b) => Number(b.stats.views) - Number(a.stats.views) || a.track.title.localeCompare(b.track.title))
+  const queue = rows.map(({ track }) => track)
+  const format = new Intl.NumberFormat()
+  const metric = (value: string, label: string) => `${format.format(BigInt(value))} ${value === '1' ? label : label + 's'}`
+
+  return <section aria-label="YouTube worldwide chart">
+    <h3 className="playlist-heading">Most viewed on YouTube</h3>
+    <p className="shortcut-copy">Lifetime totals for the YouTube videos linked to catalogue tracks.</p>
+    {snapshot && <p className="shortcut-copy">Updated {new Date(snapshot.fetchedAt).toLocaleDateString()}</p>}
+    {snapshot === undefined && <p role="status">Loading YouTube statistics…</p>}
+    {snapshot === null && <p role="status">YouTube statistics are currently unavailable.</p>}
+    {snapshot && !rows.length && <p className="empty">No tracks with YouTube statistics match your search.</p>}
+    <ol className="most-played-list">
+      {rows.slice(0, limit).map(({ track, stats }) => <li className={'track-row '+(active === track.id ? 'stream-selected' : '')} key={track.id}>
+        <div className="track-meta">
+          <b>{track.title}</b><small>{track.artist || 'Unknown artist'}</small>
+          <small>{[stats.likes && metric(stats.likes, 'like'), stats.comments && metric(stats.comments, 'comment')].filter(Boolean).join(' · ')}</small>
+        </div>
+        <span className="play-count">{metric(stats.views, 'view')}</span>
+        <button className="action" aria-label={`Play ${track.title}`} onClick={() => play(track, queue)}><Play size={14}/> Play</button>
+      </li>)}
+    </ol>
+    {rows.length > limit && <button className="action" onClick={() => setLimit(limit + pageSize)}>Show more tracks</button>}
   </section>
 }
