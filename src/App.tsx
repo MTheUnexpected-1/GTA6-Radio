@@ -53,11 +53,14 @@ export function App(){
   const listening=useRef<{id:string;last:number;elapsed:number}|undefined>(undefined)
   const [playlists,setPlaylists]=usePersist<Playlist[]>('playlists',[],setNotice)
   const [station,setStation]=useState(()=>stations[Math.floor(Math.random()*stations.length)]?.id??defaultStation)
-  const [scene,setScene]=useState(0)
+  const scenicAlbums=['locations','screenshots','scenes']
+  const [mobileGallery,setMobileGallery]=useState(()=>matchMedia('(max-width:760px)').matches)
+  const [scene,setScene]=useState(()=>matchMedia('(max-width:760px)').matches?scenes.findIndex(s=>scenicAlbums.includes(s.album)):0)
   const [galleryAlbum,setGalleryAlbum]=useState('all')
+  useEffect(()=>{const m=matchMedia('(max-width:760px)');const sync=()=>setMobileGallery(m.matches);m.addEventListener('change',sync);return ()=>m.removeEventListener('change',sync)},[])
   const [galleryOpen,setGalleryOpen]=useState(false)
   const [galleryPage,setGalleryPage]=useState(0)
-  const albumScenes=useMemo(()=>scenes.map((s,i)=>({ ...s,index:i })).filter(s=>galleryAlbum==='all'||s.album===galleryAlbum),[galleryAlbum])
+  const albumScenes=useMemo(()=>scenes.map((s,i)=>({ ...s,index:i })).filter(s=>galleryAlbum==='all'?(!mobileGallery||['locations','screenshots','scenes'].includes(s.album)):s.album===galleryAlbum),[galleryAlbum,mobileGallery])
   const [page,setPage]=useState('Radio')
   const [trackSource,setTrackSource]=useState<'local'|'streaming'|'most-played'>('streaming')
   const [registry,setRegistry]=useState<StreamTrack[]>([])
@@ -567,10 +570,10 @@ export function App(){
         <div className="player-tools"><button className="video-toggle" aria-controls="official-video" aria-expanded={videoOpen} onClick={()=>setVideoOpen(!videoOpen)}>Video {videoOpen?'▾':'▴'}</button>{isAd&&<button className="video-toggle" onClick={()=>finishAd(true)}>Skip ad</button>}<button className="icon player-full" title="Fullscreen" aria-label={fullscreen?'Exit fullscreen':'Player fullscreen'} onClick={full}><Expand size={19}/></button></div>
         <div className="progress"><small>{timeText(position)}</small><input aria-label="Track progress" type="range" min="0" max={progressDuration||1} step=".1" value={Math.min(position,progressDuration)} style={{'--fill':(progressDuration?position/progressDuration*100:0)+'%'} as CSSProperties} onChange={e=>seek(Number(e.target.value))}/><small>{timeText(progressDuration)}</small></div>
       </section>
-      <section className="scenes" aria-label="Cinematic scene selector" style={{display:'flex',flexDirection:'column',gap:6,height:'auto',minHeight:0}}>
+      <section className="scenes" aria-label="Cinematic scene selector" style={{flexDirection:'column',gap:6,height:'auto',minHeight:0}}>
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}><button className="glass" style={{padding:'7px 12px',borderRadius:8,display:'flex',alignItems:'center',gap:8}} aria-expanded={galleryOpen} onClick={()=>{setGalleryOpen(v=>!v);setGalleryPage(Math.floor(Math.max(0,albumScenes.findIndex(s=>s.index===scene))/24))}}><ChevronDown size={16} style={{transform:galleryOpen?'none':'rotate(180deg)'}}/> Gallery · {albumScenes.length} images</button><button className="glass" style={{padding:'7px 12px',borderRadius:8}} aria-pressed={settings.rotate} onClick={()=>update({rotate:!settings.rotate})}>Auto rotate: {settings.rotate?'On':'Off'}</button></div>
-        {galleryOpen&&<div style={{display:'flex',alignItems:'center',gap:8,minWidth:0,width:'100%'}}>
-        <select aria-label="Gallery album" value={galleryAlbum} onChange={e=>{const id=e.target.value;setGalleryAlbum(id);setGalleryPage(0);setScene(scenes.findIndex(s=>id==='all'||s.album===id))}} style={{maxWidth:150,background:'#211329',color:'white',borderRadius:8}}><option value="all">All albums</option>{galleryAlbums.map(a=><option key={a.id} value={a.id}>{a.name} ({a.images.length})</option>)}</select>
+        {galleryOpen&&<div className="gallery-expanded" style={{display:'flex',alignItems:'center',gap:8,minWidth:0,width:'100%'}}>
+        <select aria-label="Gallery album" value={galleryAlbum} onChange={e=>{const id=e.target.value;setGalleryAlbum(id);setGalleryPage(0);setScene(scenes.findIndex(s=>id==='all'?(!mobileGallery||['locations','screenshots','scenes'].includes(s.album)):s.album===id))}} style={{maxWidth:150,background:'#211329',color:'white',borderRadius:8}}><option value="all">{mobileGallery?"Scenic backgrounds":"All albums"}</option>{galleryAlbums.map(a=><option key={a.id} value={a.id}>{a.name} ({a.images.length})</option>)}</select>
         <div className="scene-strip" ref={sceneStrip}>{albumScenes.slice(galleryPage*24,galleryPage*24+24).map(s=><button className={'scene '+(s.index===scene?'active':'')} key={s.id} aria-pressed={s.index===scene} onClick={()=>setScene(s.index)}><img loading="lazy" src={poster(s.id,360)} alt="" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',zIndex:0}}/><span style={{position:'relative',zIndex:1}}>{s.name}</span></button>)}</div>
         <button className="icon" aria-label="Previous gallery page" disabled={galleryPage===0} onClick={()=>{setGalleryPage(p=>p-1);sceneStrip.current?.scrollTo({left:0})}}><ChevronLeft size={16}/></button><button className="icon" aria-label="Next gallery page" disabled={(galleryPage+1)*24>=albumScenes.length} onClick={()=>{setGalleryPage(p=>p+1);sceneStrip.current?.scrollTo({left:0})}}><ChevronRight size={16}/></button></div>}
       </section>
