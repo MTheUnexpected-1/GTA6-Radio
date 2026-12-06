@@ -655,3 +655,12 @@ nav button[aria-current="page"],
 .player .transport button[aria-label="Next track"],.player .transport button[aria-label="Previous track"]{background:transparent!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent}
 .player .transport button[aria-label="Next track"]:focus-visible,.player .transport button[aria-label="Previous track"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:760px){.player .transport button.icon,.player .favourite{background:transparent!important;box-shadow:none!important}.player .transport button.icon:not(.accent){color:#c6b7c8}.player .transport button.icon.accent{color:var(--accent)}}
+
+/* Keep play/pause legible in every touch and focus state. */
+.player .transport button.play,.player .transport button.play:hover,.player .transport button.play:focus,.player .transport button.play:active{
+ background:linear-gradient(145deg,#e943a4,#a52470)!important;
+ color:#fff!important;border:2px solid #ffc3e9!important;
+ box-shadow:0 0 18px #ff239c66!important;
+ -webkit-tap-highlight-color:transparent;
+}
+.player .transport button.play svg{color:#fff!important;fill:#fff!important;stroke:#fff!important}
