@@ -471,11 +471,11 @@ export function App(){
     const elapsed=adClock.current.get(station)??0
     const min=station==='kaleidoscope-fm'?267:480
     const full=station==='kaleidoscope-fm'?500:800
-    const noAds=['radio-on-u','the-vault-radio','worldwide-fm','the-sniper-of-la-perle','source-album','source-trailers'].includes(station)
+    const noAds=['radio-on-u','the-vault-radio','worldwide-fm','the-wipe-talk-radio','wktt-talk-radio','the-sniper-of-la-perle','source-album','source-trailers'].includes(station)
     const ramp=Math.max(0,Math.min(1,(elapsed-min)/(full-min)))
     const run=(stationSongs.current.get(station)??0)+1
     if(automatic)stationSongs.current.set(station,run)
-    const songWeight=run<2?0:run===2?1:2
+    const songWeight=run<2?1:2
     const adWeight=3*ramp
     const clipWeight=(clipClock.current.get(station)??0)>=300?1:0
     const chance=experimental?(adWeight>0?adWeight/(adWeight+songWeight+clipWeight):0):ramp
@@ -490,10 +490,12 @@ export function App(){
       void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
       return
     }
-    if(experimental){
+    if(experimental&&!noAds){
       const talkFactor=['kaleidoscope-fm','symphony-fm'].includes(station)?0:['back-country-radio','emotion-98-3','gloriana-blues-radio','leonida-jazz-radio','vice-city-fm'].includes(station)?1:.5
       const identChance=clipWeight/(clipWeight+Math.max(1,songWeight))
-      if(Math.random()<identChance||Math.random()<.85*talkFactor){
+      // The shared, unclassified clip pool cannot distinguish speech from idents.
+      // Apply the ident cooldown to all clips until typed metadata is available.
+      if(clipWeight>0&&(Math.random()<identChance||Math.random()<.85*talkFactor)){
         const ad=drawTrial()
         clipClock.current.set(station,0)
         stationSongs.current.set(station,0)
