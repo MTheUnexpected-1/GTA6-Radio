@@ -1,0 +1,142 @@
+{
+  "source": "https://six.mics.dev/radio/schedule",
+  "archive": "docs/RADIO-SCHEDULING.md",
+  "note": "Metadata only. No verified playable URLs. Eddie Low and Brenda Strokes are inferred title matches in source.",
+  "talkStations": [
+    {
+      "id": "the-wipe-talk-radio",
+      "name": "The Wipe Talk Radio"
+    },
+    {
+      "id": "wktt-talk-radio",
+      "name": "WKTT Talk Radio"
+    }
+  ],
+  "podcasts": [
+    {
+      "name": "Fuck, Marry, Murder",
+      "episodes": [
+        {
+          "title": "Eddie Low",
+          "durationSeconds": 666,
+          "audioUrl": null
+        },
+        {
+          "title": "Russo Assassination",
+          "durationSeconds": 735,
+          "audioUrl": null
+        },
+        {
+          "title": "Fatal Incursion",
+          "durationSeconds": 640,
+          "audioUrl": null
+        },
+        {
+          "title": "Brenda Strokes",
+          "durationSeconds": 623,
+          "audioUrl": null
+        },
+        {
+          "title": "Bohan Beach Killer",
+          "durationSeconds": 642,
+          "audioUrl": null
+        },
+        {
+          "title": "Crime Couples",
+          "durationSeconds": 631,
+          "audioUrl": null
+        }
+      ]
+    },
+    {
+      "name": "The Safe Trap",
+      "episodes": [
+        {
+          "title": "Episode #021 - Countdown to Lockdown",
+          "durationSeconds": 528,
+          "audioUrl": null
+        },
+        {
+          "title": "Episode #022 - The Alchemist",
+          "durationSeconds": 864,
+          "audioUrl": null
+        },
+        {
+          "title": "Episode #023 - Too Late Now",
+          "durationSeconds": 721,
+          "audioUrl": null
+        }
+      ]
+    },
+    {
+      "name": "Drunk Kings",
+      "episodes": [
+        {
+          "title": "Episode #403 - The Real Dimez",
+          "durationSeconds": 704,
+          "audioUrl": null
+        },
+        {
+          "title": "Episode #404 - DWNPLY",
+          "durationSeconds": 609,
+          "audioUrl": null
+        },
+        {
+          "title": "Episode #405 - Wax",
+          "durationSeconds": 418,
+          "audioUrl": null
+        },
+        {
+          "title": "Episode #402 - Family",
+          "durationSeconds": 333,
+          "audioUrl": null
+        },
+        {
+          "title": "Episode #406 - Stevie J",
+          "durationSeconds": 347,
+          "audioUrl": null
+        }
+      ]
+    },
+    {
+      "name": "Final Act",
+      "episodes": [
+        {
+          "title": "I Was In a Titty Bar",
+          "durationSeconds": 798,
+          "audioUrl": null
+        },
+        {
+          "title": "Juggling with Dog Turds",
+          "durationSeconds": 653,
+          "audioUrl": null
+        },
+        {
+          "title": "Sucked Into a Girl-Pool",
+          "durationSeconds": 758,
+          "audioUrl": null
+        },
+        {
+          "title": "Meltdown",
+          "durationSeconds": 850,
+          "audioUrl": null
+        }
+      ]
+    },
+    {
+      "name": "Vice City True Stories",
+      "episodes": [
+        {
+          "title": "Episode #047 - Camila Fuentes",
+          "durationSeconds": 846,
+          "audioUrl": null
+        },
+        {
+          "title": "Episode #048 - The Last Frontier",
+          "durationSeconds": 732,
+          "audioUrl": null
+        }
+      ]
+    }
+  ]
+}
