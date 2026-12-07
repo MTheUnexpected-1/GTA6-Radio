@@ -218,6 +218,9 @@ Planned and exploratory features include:
 | [GTA VI Explorer](https://six.mics.dev/radio) | Radio catalogue, external recordings and artwork |
 | [Radio schedule](https://six.mics.dev/radio/schedule) | Scheduling reference |
 | [CherryXIV / GTA-VI-RadioSimulator](https://github.com/CherryXIV/GTA-VI-RadioSimulator) | Community simulation reference |
+| [GTA VI Radio Data](https://gta6radio.live/data) | Host and song metadata reference; original source: Rockstar Games’ credits |
+| [NotHGM / GTA VI Hash Database](https://github.com/NotHGM/gta6-hash-database) | Recording-name and hash research reference |
+| [Archived scheduling reference](docs/RADIO-SCHEDULING.md) | Preserved Explorer scheduling documentation |
 | [Commercial compilation](https://www.youtube.com/watch?v=hGZ3ocHlRk4) | YouTube commercial playback |
 | [Viced.gg Gallery](https://viced.gg/gallery) | Temporary cinematic gallery reference while original driving footage is in development |
 | [Leonida Hub](https://leonidahub.org/) | Additional station imagery |
