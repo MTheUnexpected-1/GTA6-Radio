@@ -18,7 +18,8 @@ const sections = [
   { id: 'cloud', label: 'Cloud library', icon: Cloud },
 ] as const
 
-export function AccountControl({ onSync }: {
+export function AccountControl({ onSync, reduced }: {
+  reduced: boolean
   onSync: (session: AccountSession, action: 'save' | 'restore') => Promise<string>
 }) {
   const [session, setSession] = useState<AccountSession | null>(null)
@@ -211,7 +212,7 @@ export function AccountControl({ onSync }: {
 
   return <>
     <button className="icon top-tool" title={accountName || 'Sign in'} aria-label={session ? 'Account' : 'Sign in'} onClick={() => setOpen(true)}><UserRound size={18}/></button>
-    {open && createPortal(<dialog ref={dialog} className={`account-dialog${accountPage ? ' account-page' : ''}`} aria-labelledby="account-title"
+    {open && createPortal(<dialog ref={dialog} className={`account-dialog${accountPage ? ' account-page' : ''}${reduced ? ' reduce-motion' : ''}`} aria-labelledby="account-title"
       onCancel={event => { event.preventDefault(); setOpen(false) }}
       onClick={event => { if (event.target === event.currentTarget) {
         const bounds = event.currentTarget.getBoundingClientRect()
@@ -230,7 +231,7 @@ export function AccountControl({ onSync }: {
         {accountPage && <nav className="account-navigation" aria-label="Account sections">
           {sections.map(({ id, label, icon: Icon }) => <button key={id} aria-current={section === id ? 'page' : undefined} onClick={() => openSection(id)}><Icon size={18}/>{label}</button>)}
         </nav>}
-        <fieldset className={accountPage ? 'account-content' : undefined} disabled={busy || !checked}>
+        <fieldset key={accountPage ? section : undefined} className={accountPage ? 'account-content' : undefined} disabled={busy || !checked}>
           {busy && <p className="account-feedback" role="status">Working…</p>}
           {message && <p className="account-feedback" role="status">{message}</p>}
           {error && <p className="account-feedback" role="alert">{error}</p>}

@@ -32,7 +32,7 @@ function PlayerArtwork({sources}:{sources:string[]}){
   const [index,setIndex]=useState(0)
   const source=sources[index]
   if(!source)return <div className="album" aria-hidden="true"/>
-  return <ArtworkImage className="album" source={source}
+  return <ArtworkImage className="album" source={source} fallback={<img className="artwork-brand" src="/radio-logo.png" alt=""/>}
     onError={()=>setIndex(current=>current+1)}/>
 }
 
@@ -595,7 +595,7 @@ export function App(){
       <div className="top-controls">
         <nav aria-label="Main navigation">{nav.map(([name,Icon])=><button key={name} className={page===name?'active':''} aria-current={page===name?'page':undefined} onClick={()=>navTo(name)}><Icon size={16}/><span>{name}</span></button>)}<button className={galleryOpen?"active":""} aria-expanded={galleryOpen} onClick={()=>{setPage("Radio");setGalleryOpen(v=>!v)}}><ListMusic size={16}/><span>Gallery</span></button></nav>
         <label className="search"><Search size={15}/><input ref={search} aria-label="Search songs, artists or stations" placeholder="Search songs, artists or stations…" value={query} onChange={e=>{setQuery(e.target.value);setPage('Tracks');setPlaylist(undefined)}} onKeyDown={e=>{if(e.key==='Enter')setPage('Tracks')}}/><kbd>/</kbd></label>
-        <AccountControl onSync={syncLibrary}/><button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
+        <AccountControl onSync={syncLibrary} reduced={reduced}/><button className="icon top-tool" aria-label="Toggle fullscreen" title="Fullscreen" onClick={full}><Expand size={17}/></button>
       </div>
     </header>
     {galleryOpen&&<section className="scenes gallery-popover glass" aria-label="Cinematic scene selector" style={{flexDirection:'column',gap:6,height:'auto',minHeight:0}}>
@@ -621,16 +621,18 @@ export function App(){
     </aside>
     {!showOverlay&&<div className="vice-dashboard">
       <section className="vice-now" aria-label="Now playing">
-        <div className="vice-cover"><PlayerArtwork key={JSON.stringify(artwork)} sources={artwork}/></div>
-        <div className="vice-now-copy">
-          <b>{activeStation.name}</b>
+        <div className="vice-cover" key={JSON.stringify(artwork)}><PlayerArtwork sources={artwork}/></div>
+        <div className="vice-now-copy" key={station+'|'+trackId}>
+          <button className="tuned-station" aria-label={`Choose a station, currently ${activeStation.name}`} onClick={()=>navTo('Stations')}>
+            <Radio size={17}/><span>{activeStation.name}</span><ChevronDown size={15}/>
+          </button>
           <h1>{trackId?track.title:'Ready to tune'}</h1>
           {trackId&&track.artist&&<p>{track.artist}</p>}
         </div>
       </section>
       <div className="listening-modes" role="group" aria-label="Listening mode">
-        <button aria-pressed={settings.live} onClick={useLiveRadio}>Live Radio</button>
-        <button aria-pressed={!settings.live} onClick={useMusicPlayer}>Music Player</button>
+        <button aria-pressed={settings.live} onClick={useLiveRadio}><Radio size={17}/>Live Radio</button>
+        <button aria-pressed={!settings.live} onClick={useMusicPlayer}><Music2 size={16}/>Music Player</button>
       </div>
     </div>}
     <main className={page==='Settings'?'overlay settings-overlay':'overlay'}>{showOverlay&&<AnimatePresence mode="wait"><Panel key={page} title={page==='Tracks'?'Track Library':page} subtitle={{Tracks:'Stream catalogue tracks or play your local collection.',Stations:'Tune the dial or switch between live radio and manual playback.',Playlists:'Build a queue for your next drive.',Settings:'Dial in your sound and cinematic experience.'}[page]??''} close={()=>navTo('Radio')} reduced={reduced}>
@@ -664,7 +666,7 @@ export function App(){
           {!settings.live&&<button className={'icon optional '+(shuffle?'accent':'')} aria-label="Shuffle" aria-pressed={shuffle} title="Shuffle playback queue" onClick={()=>{shuffleQueue.current=undefined;setShuffle(!shuffle)}}><Shuffle size={17}/></button>}
           {!settings.live&&<button className="icon" aria-label="Previous track" onClick={()=>skip(-1)}><SkipBack size={21} fill="currentColor"/></button>}
           {settings.live?(
-            playing?<span className="live-status"><span aria-hidden="true"/>On air</span>
+            playing?<span className="live-status"><span className="live-signal" aria-hidden="true"><i/><i/><i/><i/></span>On air</span>
               :<button className="listen-live" onClick={toggle}><Play size={16} fill="currentColor"/>Listen live</button>
           ):<button className="play" aria-label={playing?'Pause':'Play'} onClick={e=>{e.currentTarget.blur();toggle()}}>{playing?<Pause fill="currentColor" size={25}/>:<Play fill="currentColor" size={24}/>}</button>}
           {!settings.live&&<button className="icon" aria-label="Next track" onClick={()=>skip(1)}><SkipForward size={21} fill="currentColor"/></button>}

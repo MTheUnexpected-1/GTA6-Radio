@@ -140,22 +140,25 @@ export function stationLogo(id:string){
   return capture?captureBase+capture:undefined
 }
 
-export function ArtworkImage({source,className,onError}:{source:string;className:string;onError:()=>void}){
-  if(source.startsWith(captureBase)){
-    return <span className={className+' station-capture'} aria-hidden="true">
-      <img src={source} alt="" referrerPolicy="no-referrer" onError={onError}/>
-    </span>
-  }
-  return <img className={className} src={source} alt="" referrerPolicy="no-referrer" onError={onError}/>
+export function ArtworkImage({source,className,onError,fallback}:{source:string;className:string;onError:()=>void;fallback:ReactNode}){
+  const [loadedSource,setLoadedSource]=useState('')
+  const ready=loadedSource===source
+  const capture=source.startsWith(captureBase)
+  return <span className={className+' artwork-image'+(capture?' station-capture':'')} aria-hidden="true">
+    {!ready&&<span className="artwork-placeholder">{fallback}</span>}
+    <img className="artwork-source" data-ready={ready} src={source} alt="" referrerPolicy="no-referrer"
+      onLoad={()=>setLoadedSource(source)} onError={onError}/>
+  </span>
 }
 
 export function StationMark({station,logo}:{station:typeof radioDial[number];logo?:string}){
   const [failed,setFailed]=useState<string[]>([])
   const source=[logo,stationLogo(station.id)].find(url=>url&&!failed.includes(url))
-  if(source)return <ArtworkImage className="station-mark" source={source}
+  const fallback='badge' in station?<span style={{color:station.color}}>{station.badge}</span>
+    :<station.icon size={17} color={station.color} aria-hidden="true"/>
+  if(source)return <ArtworkImage className="station-mark" source={source} fallback={fallback}
     onError={()=>setFailed(previous=>[...previous,source])}/>
-  if('badge' in station)return <span className="station-mark station-badge" aria-hidden="true" style={{color:station.color}}>{station.badge}</span>
-  return <station.icon className="station-mark" color={station.color} aria-hidden="true"/>
+  return <span className="station-mark station-badge" aria-hidden="true">{fallback}</span>
 }
 export function StationPanel({active,choose,count,logo}:{active:string;choose:(id:string)=>void;count:(id:string)=>number;logo:(id:string)=>string|undefined}){
   return <div className="station-grid">{radioDial.map(s=><button key={s.id} className={'station-card '+(s.id===active?'selected':'')} aria-pressed={s.id===active} onClick={()=>choose(s.id)}><StationMark station={s} logo={logo(s.id)}/><div><b>{s.name}</b><small>{count(s.id)} tracks</small></div><Radio size={17}/></button>)}</div>
