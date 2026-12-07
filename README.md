@@ -49,7 +49,7 @@ Tune into your favourite station, cruise through cinematic scenes and discover t
 | DJ recordings and jingles | Favourites and listening history |
 | Automatic rotation without seeking or skipping | Local audio imports and playlists |
 
-Live Radio tracks each station against the session clock, including while you listen to another station. Use Mute to silence the radio while the broadcast continues. It estimates track lengths until they are available from playback.
+Live Radio tracks each station against the session clock, including while you listen to another station. Use Mute to silence the radio while the broadcast continues. Catch-up is capped at 10 minutes. The player estimates track lengths until they are available from playback.
 
 - **Cinematic experience:** independent scene rotation, neon themes, and display settings.
 - **Streaming:** YouTube music and commercial chapters, plus optional external radio recordings.
@@ -96,9 +96,9 @@ The live radio scheduler is inspired by community research into GTA VI radio beh
 | Commercial timing | Weighted probability increases between 480 and 800 seconds for typical eligible stations |
 | Kaleidoscope FM | Shorter 267–500 second window |
 | Commercial break size | Flash FM: 3; Symphony FM: 1; other eligible stations: 2 |
-| Commercial rotation | Shuffled pool, avoiding repeats until exhausted |
+| Commercial rotation | Shuffled pool, avoiding repeats until exhausted. Honey FM and Circoloco restrict ads to their daytime windows. |
 | DJ / jingles / ads | Optional shared external recording pool, enabled by default for new preferences |
-| Ident eligibility | Approximately five-minute threshold |
+| Experimental clip eligibility | Five minutes of station playback between clips |
 | Song repetition | Station catalogue rotates in order |
 | Game clock / weather | Simulated display values independent of radio scheduling |
 

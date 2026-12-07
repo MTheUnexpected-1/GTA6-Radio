@@ -1,3 +1,4 @@
+import { catchUpSeconds,radioBreak } from './radioSchedule'
 import { AccountControl } from './Account'
 import { supabase, result, type AccountSession } from './auth'
 import { cleanPreferences } from './preferences'
@@ -127,7 +128,7 @@ export function App(){
   const adPool=useRef<{key:string;remaining:Track[];last?:string}>({key:'',remaining:[]})
   const offset=useRef(0)
   const [broadcastStarted]=useState(Date.now)
-  const stationPositions=useRef(new Map<string,{id:string;startedAt:number}>())
+  const stationPositions=useRef(new Map<string,{id:string;position:number;observedAt:number}>())
   const broadcastDurations=useRef(new Map<string,number>())
   const transition=useRef(0)
   const playback=useRef(0)
@@ -161,7 +162,8 @@ export function App(){
     const order=first>0?[...list.slice(first),...list.slice(0,first)]:list
     // Untuned recordings use an estimate until the playback engine reports their duration.
     const lengths=order.map(item=>broadcastDurations.current.get(item.id)??item.duration??(item.preview&&!item.youtube?30:180))
-    let elapsed=Math.max(0,(Date.now()-(anchor&&first>=0?anchor.startedAt:broadcastStarted))/1000)
+    const current=first>=0?anchor:undefined
+    let elapsed=catchUpSeconds(current?.position??0,(Date.now()-(current?.observedAt??broadcastStarted))/1000)
     elapsed%=lengths.reduce((total,length)=>total+length,0)
     for(const [index,length] of lengths.entries()){
       if(elapsed<length)return {track:order[index],offset:elapsed}
@@ -170,9 +172,12 @@ export function App(){
   }
   const rememberBroadcast=(savePosition=false)=>{
     const anchor=stationPositions.current.get(station)
-    if(!settings.live||!playing||anchor?.id!==trackId)return
-    if(duration>0)broadcastDurations.current.set(trackId,duration)
-    if(savePosition)anchor.startedAt=Date.now()-position*1000
+    if(!settings.live||!playing||!anchor)return
+    if(anchor.id===trackId){
+      if(duration>0)broadcastDurations.current.set(trackId,duration)
+      if(savePosition)anchor.position=position
+    }
+    if(savePosition)anchor.observedAt=Date.now()
   }
   const getVideo=(id:string)=>{
     const asset=assets.find(a=>a.kind==='video'&&a.target===id&&a.quality===settings.videoQuality)??assets.find(a=>a.kind==='video'&&a.target===id)
@@ -283,7 +288,7 @@ export function App(){
       booted.current=true;offset.current=at;playback.current++
       setTrackId(t.id);setPosition(at);setDuration(t.duration??0);setPlaying(true)
       if(musical&&liveStation!==null)
-        stationPositions.current.set(liveStation,{id:t.id,startedAt:Date.now()-at*1000})
+        stationPositions.current.set(liveStation,{id:t.id,position:at,observedAt:Date.now()})
       if(musical)setHistory(old=>[t.id,...old.filter(id=>id!==t.id)].slice(0,150))
       return true
     }catch{
@@ -306,14 +311,6 @@ export function App(){
     }
     const current=adBreak.current
     if(!current)return
-    if(advance&&settings.experimentalRadio&&settings.live&&!current.ad.externalAudio&&station!=='symphony-fm'){
-      const ad=drawTrial()
-      const pending={...current,ad,remaining:0}
-      adBreak.current=pending
-      clipClock.current.set(station,0)
-      void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===pending)finishAd()})
-      return
-    }
     adBreak.current=undefined
     void begin(current.next,0,false,false,current.onNextStarted)
   }
@@ -439,7 +436,6 @@ export function App(){
     if(!list.length)return
     const index=list.findIndex(t=>t.id===track.id)
     if(direction<0&&position>3&&!automatic){seek(0);return}
-    const experimental=automatic&&settings.live&&settings.experimentalRadio
     let next=list[(index+direction+list.length)%list.length]
     let onNextStarted:(()=>void)|undefined
     if(!settings.live&&shuffle){
@@ -467,19 +463,13 @@ export function App(){
       onNextStarted=()=>{if(shuffleQueue.current===current)shuffleQueue.current=updated}
     }
     if(!next)return
-    // Approximate the published game weight curves at song boundaries.
-    const elapsed=adClock.current.get(station)??0
-    const min=station==='kaleidoscope-fm'?267:480
-    const full=station==='kaleidoscope-fm'?500:800
-    const noAds=['radio-on-u','the-vault-radio','worldwide-fm','the-wipe-talk-radio','wktt-talk-radio','the-sniper-of-la-perle','source-album','source-trailers'].includes(station)
-    const ramp=Math.max(0,Math.min(1,(elapsed-min)/(full-min)))
     const run=(stationSongs.current.get(station)??0)+1
-    if(automatic)stationSongs.current.set(station,run)
-    const songWeight=run<2?1:2
-    const adWeight=3*ramp
-    const clipWeight=(clipClock.current.get(station)??0)>=300?1:0
-    const chance=experimental?(adWeight>0?adWeight/(adWeight+songWeight+clipWeight):0):ramp
-    if(automatic&&settings.live&&settings.radioAds&&adQueue.length&&!noAds&&!track.id.startsWith('ident-')&&elapsed>=min&&Math.random()<chance){
+    if(automatic&&settings.live)stationSongs.current.set(station,run)
+    const nextItem=automatic&&settings.live
+      ?radioBreak(station,hour,adClock.current.get(station)??0,clipClock.current.get(station)??0,run,
+        settings.radioAds&&adQueue.length>0,settings.experimentalRadio,Math.random())
+      :'song'
+    if(nextItem==='ad'){
       adClock.current.set(station,0)
       stationSongs.current.set(station,0)
       const count=station==='flash-fm'?3:station==='symphony-fm'?1:2
@@ -490,20 +480,14 @@ export function App(){
       void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
       return
     }
-    if(experimental&&!noAds){
-      const talkFactor=['kaleidoscope-fm','symphony-fm'].includes(station)?0:['back-country-radio','emotion-98-3','gloriana-blues-radio','leonida-jazz-radio','vice-city-fm'].includes(station)?1:.5
-      const identChance=clipWeight/(clipWeight+Math.max(1,songWeight))
-      // The shared, unclassified clip pool cannot distinguish speech from idents.
-      // Apply the ident cooldown to all clips until typed metadata is available.
-      if(clipWeight>0&&(Math.random()<identChance||Math.random()<.85*talkFactor)){
-        const ad=drawTrial()
-        clipClock.current.set(station,0)
-        stationSongs.current.set(station,0)
-        const current={next,ad,remaining:0,onNextStarted}
-        adBreak.current=current;setVideoOpen(false)
-        void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
-        return
-      }
+    if(nextItem==='clip'){
+      const ad=drawTrial()
+      clipClock.current.set(station,0)
+      stationSongs.current.set(station,0)
+      const current={next,ad,remaining:0,onNextStarted}
+      adBreak.current=current;setVideoOpen(false)
+      void begin(ad,0,false,true).then(started=>{if(!started&&adBreak.current===current)finishAd()})
+      return
     }
     void begin(next,0,false,false,onNextStarted)
     return true

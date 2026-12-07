@@ -684,7 +684,7 @@ nav button[aria-current="page"],
   border: 0;
   border-radius: 0;
   padding: clamp(20px, 5vw, 56px) max(20px, calc((100% - 1060px) / 2));
-  background: radial-gradient(ellipse at top right, #39203e, #191126 65%);
+  background: #111117;
   align-content: start;
   gap: 20px;
 }
@@ -730,58 +730,48 @@ nav button[aria-current="page"],
 .account-device-list .account-linked { display: inline; margin-inline-start: 8px; font-size: 13px; }
 
 .account-dialog.account-page {
-  --account-surface: #1d1529;
-  --account-edge: #44334f;
-  --account-accent: #ff9bd5;
-  grid-template-columns: 208px minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  gap: 26px 28px;
-  padding: clamp(18px, 4vw, 54px) max(20px, calc((100% - 1216px) / 2));
-  background: radial-gradient(ellipse at 82% 0, #34203f 0, #171120 66%);
+  --account-surface: #1b1b24;
+  --account-edge: #373641;
+  --account-accent: #f7aacf;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  gap: 22px;
+  padding: clamp(20px, 4vw, 44px) max(20px, calc((100% - 960px) / 2));
+  background: #111117;
 }
 .account-page .account-heading {
-  grid-column: 1 / -1;
   justify-content: flex-start;
-  padding: 0 0 22px;
+  padding: 0 0 20px;
   border-bottom: 1px solid var(--account-edge);
 }
 .account-page .account-heading > div { min-width: 0; }
-.account-page .account-heading h2 { font-size: clamp(24px, 3vw, 36px); letter-spacing: -.025em; }
+.account-page .account-heading h2 { font-size: clamp(24px, 3vw, 34px); letter-spacing: -.025em; }
+.account-page .account-heading p { color: #bdb9c7; }
 .account-avatar {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
+  width: 50px;
+  height: 50px;
   flex: none;
-  color: var(--account-accent);
-  background: #3a2343;
-  border: 1px solid #745177;
-  border-radius: 15px;
+  color: #ffd4e9;
+  background: #4a2940;
+  font-size: 22px;
+  font-weight: 700;
+  border-radius: 12px;
 }
-.account-page .account-close { margin-left: auto; }
-.account-page .account-navigation {
-  position: sticky;
-  top: 12px;
-  display: grid;
-  align-self: start;
-  gap: 5px;
-  padding: 8px;
-  background: #17101f;
-  border: 1px solid var(--account-edge);
-  border-radius: 14px;
-}
+.account-page .account-close { margin-left: auto; border-color: var(--account-edge); }
+.account-page .account-navigation { gap: 6px; }
 .account-page .account-navigation button {
-  justify-content: flex-start;
-  min-height: 46px;
+  min-height: 44px;
   border-color: transparent;
   background: transparent;
-  color: #e3d3e6;
+  color: #d3cfdc;
 }
-.account-page .account-navigation button:hover { background: #35243c; }
+.account-page .account-navigation button:hover { background: #282732; }
 .account-page .account-navigation button[aria-current] {
-  background: #432743;
+  background: #302633;
   color: #fff;
-  border-color: #805279;
+  border-color: #564353;
 }
 .account-page .account-navigation button[aria-current] svg { color: var(--account-accent); }
 .account-page .account-content {
@@ -796,7 +786,22 @@ nav button[aria-current="page"],
   padding: clamp(16px, 2.4vw, 24px);
 }
 .account-page .account-profile form { max-width: 520px; }
-.account-page .account-profile h3:not(:first-child) { margin-top: 8px; }
+.account-page .account-setup { display: grid; gap: 0; }
+.account-page .account-setup button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  justify-self: stretch;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--account-edge);
+  border-radius: 0;
+  background: transparent;
+}
+.account-page .account-setup button:last-child { border-bottom: 0; }
+.account-page .account-setup button:hover { background: #292832; }
+.account-page .account-setup button svg:first-child { color: var(--account-accent); }
+.account-page :is(input,select) { background: #14141c; border-color: var(--account-edge); }
+.account-page .account-primary { background: #52334b; border-color: #926680; }
 .account-page .account-signout { background: transparent; border-color: var(--account-edge); }
 .account-page .account-methods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .account-page .account-methods > h3, .account-page .account-methods > section:last-child { grid-column: 1 / -1; }
@@ -839,6 +844,6 @@ nav button[aria-current="page"],
   .account-avatar { width: 38px; height: 38px; border-radius: 11px; }
   .account-page .account-heading p { font-size: 12px; }
   .account-page .account-close { font-size: 12px; padding: 7px 9px; gap: 4px; }
-  .account-page .account-navigation { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-page .account-navigation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .account-page .account-methods { grid-template-columns: minmax(0, 1fr); }
 }

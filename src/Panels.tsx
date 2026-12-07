@@ -78,7 +78,7 @@ export function Preferences({s,update,hasImportedVideo,isYouTube,adClips,importA
     <div className="settings-grid">
       <section><h3>Appearance</h3>{select('theme','Theme',[['pink','Vice Pink'],['cyan','Electric Cyan'],['orange','Sunset Orange']])}{select('mode','Display mode',choices(...preferenceOptions.mode))}{toggle('reduced','Reduce motion')}</section>
       <section><h3>Cinematic</h3>{select('quality','Scene quality',choices(...preferenceOptions.quality))}{toggle('rotate','Auto rotate scenes')}{range('rotation','Scene rotation (seconds)')}</section>
-      <section><h3>Audio</h3>{range('volume','Master volume')}{toggle('muted','Mute')}{toggle('radioAds','Radio ads')}{toggle('experimentalRadio','DJ/Jingles/Ads')}<small>Radio DJ links, jingles and ads streamed from external sources. Some clips are unclassified.</small>
+      <section><h3>Audio</h3>{range('volume','Master volume')}{toggle('muted','Mute')}{toggle('radioAds','Radio ads')}{toggle('experimentalRadio','Experimental radio clips')}<small>Shared recordings can play between songs when eligible.</small>
       <p className="shortcut-copy">Play GTA VI commercial chapters from the YouTube compilation in Live Radio. Imported recordings take priority on this device.</p>
       <p className="shortcut-copy"><a href="https://www.youtube.com/watch?v=hGZ3ocHlRk4" target="_blank" rel="noreferrer">Open the ad compilation on YouTube</a></p>
       <UploadButton label="Import radio ads" icon={<Upload/>} accept={audioTypes} multiple onFiles={importAdClips}/>

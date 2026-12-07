@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, Check, Cloud, History, KeyRound, Link2, Shield, UserRound, X } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight, Cloud, History, KeyRound, Link2, Shield, UserRound, X } from 'lucide-react'
 import type { Factor, PasskeyListItem } from '@supabase/supabase-js'
 import { productionOrigin, result, supabase, verifyCurrentPassword, type AccountSession } from './auth'
 
@@ -218,7 +218,7 @@ export function AccountControl({ onSync }: {
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) setOpen(false)
       } }}>
         <header className="account-heading">
-          {accountPage && <span className="account-avatar" aria-hidden="true"><UserRound size={24}/></span>}
+          {accountPage && <span className="account-avatar" aria-hidden="true">{accountName?.trim().slice(0,1).toUpperCase() || <UserRound size={24}/>}</span>}
           <div>
             <h2 id="account-title">{accountPage ? 'Your account' : session ? 'Verify your account' : 'Welcome to GTA VI Radio'}</h2>
             {accountPage && session.user.email && <p>{session.user.email}</p>}
@@ -245,7 +245,7 @@ export function AccountControl({ onSync }: {
           </>}
           {session && checked && verified && <>
             {accountPage && section === 'profile' && <section className="account-card account-profile">
-              <h3>Profile</h3>
+              <h3>Display name</h3>
               <form onSubmit={event => {
                 event.preventDefault()
                 void run(async () => {
@@ -253,15 +253,17 @@ export function AccountControl({ onSync }: {
                   setMessage('Profile updated.')
                 })
               }}>
-                <label>Display name<input value={name} onChange={event => setName(event.target.value)} /></label>
+                <label><input aria-label="Display name" value={name} onChange={event => setName(event.target.value)} /></label>
                 <button className="account-primary">Save profile</button>
               </form>
-              <h3>Finish setting up your account</h3>
+            </section>}
+            {accountPage && section === 'profile' && <section className="account-card">
+              <h3>Quick links</h3>
               <div className="account-setup">
-                {providerIds.some(provider => !linkedProviders.has(provider)) && <button onClick={() => openSection('security')}><Link2 size={18}/> Link another sign-in method</button>}
-                {passkeys?.length === 0 && <button onClick={() => openSection('security', '#account-passkeys')}><KeyRound size={18}/> Set up a passkey</button>}
-                {factors.length === 0 && <button onClick={() => openSection('security', '#account-two-factor')}><Shield size={18}/> Set up two-factor authentication</button>}
-                <button onClick={() => openSection('cloud')}><Cloud size={18}/> Sync favourites and playlists</button>
+                {providerIds.some(provider => !linkedProviders.has(provider)) && <button onClick={() => openSection('security')}><Link2 size={18}/> <span>Link another sign-in method</span><ChevronRight size={16} aria-hidden="true"/></button>}
+                {passkeys?.length === 0 && <button onClick={() => openSection('security', '#account-passkeys')}><KeyRound size={18}/> <span>Set up a passkey</span><ChevronRight size={16} aria-hidden="true"/></button>}
+                {factors.length === 0 && <button onClick={() => openSection('security', '#account-two-factor')}><Shield size={18}/> <span>Set up two-factor authentication</span><ChevronRight size={16} aria-hidden="true"/></button>}
+                <button onClick={() => openSection('cloud')}><Cloud size={18}/> <span>Sync favourites and playlists</span><ChevronRight size={16} aria-hidden="true"/></button>
               </div>
             </section>}
             {(recovery || accountPage && section === 'security') && <section className="account-methods" aria-labelledby={recovery ? undefined : 'account-sign-in-methods'}>
